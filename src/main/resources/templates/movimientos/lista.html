@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Movimientos - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <!-- Mensajes flash -->
+        <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            <span th:text="${mensaje}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Header -->
+        <div class="page-header">
+            <h2><i class="bi bi-arrow-left-right me-2" style="color: var(--color-success);"></i>Movimientos de Inventario</h2>
+            <a th:href="@{/movimientos/nuevo}" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i> Nuevo Movimiento
+            </a>
+        </div>
+
+        <!-- Tabla -->
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table" th:if="${!movimientos.isEmpty()}">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Producto</th>
+                                <th class="text-center">Tipo</th>
+                                <th class="text-center">Cantidad</th>
+                                <th>Fecha</th>
+                                <th>Observación</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="mov, iterStat : ${movimientos}">
+                                <td th:text="${iterStat.count}"></td>
+                                <td>
+                                    <strong th:text="${mov.producto.nombre}"></strong>
+                                </td>
+                                <td class="text-center">
+                                    <span th:if="${mov.tipo.name() == 'ENTRADA'}" class="badge badge-entrada">
+                                        <i class="bi bi-arrow-down-circle me-1"></i> ENTRADA
+                                    </span>
+                                    <span th:if="${mov.tipo.name() == 'SALIDA'}" class="badge badge-salida">
+                                        <i class="bi bi-arrow-up-circle me-1"></i> SALIDA
+                                    </span>
+                                </td>
+                                <td class="text-center fw-semibold" th:text="${mov.cantidad}"></td>
+                                <td th:text="${#temporals.format(mov.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                                <td th:text="${mov.observacion ?: '—'}" 
+                                    th:classappend="${mov.observacion == null ? 'text-muted' : ''}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div th:if="${movimientos.isEmpty()}" class="empty-state">
+                    <i class="bi bi-arrow-left-right"></i>
+                    <p>No hay movimientos registrados aún.</p>
+                    <a th:href="@{/movimientos/nuevo}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i> Registrar el primero
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Productos - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <!-- Mensajes flash -->
+        <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            <span th:text="${mensaje}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Header -->
+        <div class="page-header">
+            <h2><i class="bi bi-box-fill me-2" style="color: var(--color-secondary);"></i>Productos</h2>
+            <a th:href="@{/productos/nuevo}" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i> Nuevo Producto
+            </a>
+        </div>
+
+        <!-- Tabla -->
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table" th:if="${!productos.isEmpty()}">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Nombre</th>
+                                <th>Categoría</th>
+                                <th class="text-end">Precio</th>
+                                <th class="text-center">Stock</th>
+                                <th class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="producto, iterStat : ${productos}">
+                                <td th:text="${iterStat.count}"></td>
+                                <td>
+                                    <strong th:text="${producto.nombre}"></strong>
+                                    <br th:if="${producto.descripcion != null}">
+                                    <small class="text-muted" th:if="${producto.descripcion != null}" 
+                                           th:text="${producto.descripcion}"></small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border" 
+                                          th:text="${producto.categoria.nombre}"></span>
+                                </td>
+                                <td class="text-end fw-semibold" 
+                                    th:text="'S/ ' + ${#numbers.formatDecimal(producto.precio, 1, 2)}"></td>
+                                <td class="text-center">
+                                    <span th:if="${producto.stock <= 5}" class="badge badge-stock-bajo">
+                                        <i class="bi bi-exclamation-triangle me-1"></i>
+                                        <span th:text="${producto.stock}"></span>
+                                    </span>
+                                    <span th:if="${producto.stock > 5}" class="badge badge-stock-ok">
+                                        <span th:text="${producto.stock}"></span>
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <a th:href="@{/productos/editar/{id}(id=${producto.id})}" 
+                                       class="btn btn-warning btn-sm me-1" title="Editar">
+                                        <i class="bi bi-pencil-fill"></i> Editar
+                                    </a>
+                                    <a th:href="@{/productos/eliminar/{id}(id=${producto.id})}" 
+                                       class="btn btn-danger btn-sm"
+                                       onclick="return confirm('¿Estás seguro de eliminar este producto?')"
+                                       title="Eliminar">
+                                        <i class="bi bi-trash-fill"></i> Eliminar
+                                    </a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div th:if="${productos.isEmpty()}" class="empty-state">
+                    <i class="bi bi-box"></i>
+                    <p>No hay productos registrados aún.</p>
+                    <a th:href="@{/productos/nuevo}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i> Crear el primero
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

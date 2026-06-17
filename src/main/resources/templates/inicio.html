@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('KardexTock - Inicio')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="container">
+            <h1 class="hero-title">Bienvenido a <span style="color: #818cf8;">KardexTock</span></h1>
+            <p class="hero-subtitle">
+                Gestiona tu inventario de manera simple e inteligente.
+                Control total de tus productos, categorías y movimientos de stock.
+            </p>
+        </div>
+    </section>
+
+    <!-- Feature Cards -->
+    <main class="container py-5">
+        <div class="row g-4 animate-in">
+            <!-- Categorías -->
+            <div class="col-md-4">
+                <div class="feature-card">
+                    <div class="feature-icon icon-categorias">
+                        <i class="bi bi-tags-fill"></i>
+                    </div>
+                    <h5>Categorías</h5>
+                    <p>Organiza tus productos en categorías para una mejor gestión y búsqueda.</p>
+                    <a th:href="@{/categorias}" class="btn btn-outline-primary">
+                        <i class="bi bi-arrow-right me-1"></i> Gestionar
+                    </a>
+                </div>
+            </div>
+
+            <!-- Productos -->
+            <div class="col-md-4">
+                <div class="feature-card">
+                    <div class="feature-icon icon-productos">
+                        <i class="bi bi-box-fill"></i>
+                    </div>
+                    <h5>Productos</h5>
+                    <p>Registra, edita y consulta todos los productos de tu inventario.</p>
+                    <a th:href="@{/productos}" class="btn btn-outline-primary">
+                        <i class="bi bi-arrow-right me-1"></i> Gestionar
+                    </a>
+                </div>
+            </div>
+
+            <!-- Movimientos -->
+            <div class="col-md-4">
+                <div class="feature-card">
+                    <div class="feature-icon icon-movimientos">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </div>
+                    <h5>Movimientos</h5>
+                    <p>Registra entradas y salidas de stock con trazabilidad completa.</p>
+                    <a th:href="@{/movimientos}" class="btn btn-outline-primary">
+                        <i class="bi bi-arrow-right me-1"></i> Gestionar
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>
