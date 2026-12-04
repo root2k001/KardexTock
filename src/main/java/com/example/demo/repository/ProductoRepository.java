@@ -10,4 +10,6 @@ import java.util.List;
 @Repository
 public interface ProductoRepository extends JpaRepository<Producto, Long> {
     List<Producto> findByCategoria(Categoria categoria);
+
+    boolean existsByCategoriaId(Long categoriaId);
 }

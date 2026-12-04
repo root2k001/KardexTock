@@ -22,34 +22,56 @@
                             <div class="row">
                                 <div class="col-md-8 mb-3">
                                     <label for="nombre" class="form-label">Nombre <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" id="nombre" th:field="*{nombre}" 
+                                    <input type="text" class="form-control" id="nombre" th:field="*{nombre}"
+                                           th:errorclass="is-invalid" maxlength="150"
                                            placeholder="Ej: Laptop HP Pavilion..." required>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}"></div>
                                 </div>
                                 <div class="col-md-4 mb-3">
                                     <label for="precio" class="form-label">Precio (S/) <span class="text-danger">*</span></label>
-                                    <input type="number" class="form-control" id="precio" th:field="*{precio}" 
+                                    <input type="number" class="form-control" id="precio" th:field="*{precio}"
+                                           th:errorclass="is-invalid"
                                            step="0.01" min="0" placeholder="0.00" required>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('precio')}" th:errors="*{precio}"></div>
                                 </div>
                             </div>
 
                             <div class="mb-3">
                                 <label for="descripcion" class="form-label">Descripción</label>
-                                <textarea class="form-control" id="descripcion" th:field="*{descripcion}" 
+                                <textarea class="form-control" id="descripcion" th:field="*{descripcion}"
+                                          th:errorclass="is-invalid" maxlength="500"
                                           rows="3" placeholder="Descripción del producto..."></textarea>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('descripcion')}" th:errors="*{descripcion}"></div>
                             </div>
 
                             <div class="row">
                                 <div class="col-md-6 mb-3">
                                     <label for="categoria" class="form-label">Categoría <span class="text-danger">*</span></label>
-                                    <select class="form-select" id="categoria" th:field="*{categoria.id}" required>
+                                    <select class="form-select" id="categoria" th:field="*{categoria.id}"
+                                            th:classappend="${#fields.hasErrors('categoria')} ? 'is-invalid'" required>
                                         <option value="">-- Seleccionar categoría --</option>
                                         <option th:each="cat : ${categorias}" th:value="${cat.id}" th:text="${cat.nombre}"></option>
                                     </select>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('categoria')}" th:errors="*{categoria}"></div>
                                 </div>
-                                <div class="col-md-6 mb-3">
+
+                                <!-- Al crear: stock inicial (se registra como movimiento de ENTRADA) -->
+                                <div class="col-md-6 mb-3" th:if="${producto.id == null}">
                                     <label for="stock" class="form-label">Stock inicial</label>
-                                    <input type="number" class="form-control" id="stock" th:field="*{stock}" 
-                                           min="0" placeholder="0">
+                                    <input type="number" class="form-control" id="stock" th:field="*{stock}"
+                                           th:errorclass="is-invalid" min="0" placeholder="0">
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('stock')}" th:errors="*{stock}"></div>
+                                    <div class="form-text">Se registrará como un movimiento de ENTRADA "Stock inicial".</div>
+                                </div>
+
+                                <!-- Al editar: el stock es de solo lectura; cambia únicamente con movimientos -->
+                                <div class="col-md-6 mb-3" th:unless="${producto.id == null}">
+                                    <label for="stockActual" class="form-label">Stock actual</label>
+                                    <input type="text" class="form-control" id="stockActual" th:value="${stockActual}" disabled>
+                                    <div class="form-text">
+                                        El stock solo cambia registrando
+                                        <a th:href="@{/movimientos/nuevo(productoId=${producto.id})}">un movimiento</a>.
+                                    </div>
                                 </div>
                             </div>
 

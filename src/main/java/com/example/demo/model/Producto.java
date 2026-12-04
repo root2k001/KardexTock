@@ -1,7 +1,10 @@
 package com.example.demo.model;
 
 import jakarta.persistence.*;
-import java.util.List;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(name = "productos")
@@ -11,24 +14,38 @@ public class Producto {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 150, message = "El nombre no puede superar los 150 caracteres")
     @Column(nullable = false, length = 150)
     private String nombre;
 
+    @Size(max = 500, message = "La descripción no puede superar los 500 caracteres")
     @Column(length = 500)
     private String descripcion;
 
+    @NotNull(message = "El precio es obligatorio")
+    @PositiveOrZero(message = "El precio no puede ser negativo")
     @Column(nullable = false)
     private Double precio;
 
+    /**
+     * Stock actual. Solo debe cambiar mediante movimientos (ver MovimientoService).
+     * En el formulario de creación se usa como "stock inicial", que se registra
+     * como un movimiento de ENTRADA.
+     */
+    @PositiveOrZero(message = "El stock no puede ser negativo")
     @Column(nullable = false)
     private Integer stock = 0;
 
+    @NotNull(message = "Seleccione una categoría")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "categoria_id", nullable = false)
     private Categoria categoria;
 
-    @OneToMany(mappedBy = "producto", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Movimiento> movimientos;
+    // Nota: no se mapea la lista de movimientos aquí a propósito. Con
+    // cascade = ALL + orphanRemoval, al editar el producto desde el formulario
+    // Hibernate borraba todo su historial de movimientos. Para consultar los
+    // movimientos de un producto se usa MovimientoRepository.
 
     // Constructores
     public Producto() {
@@ -89,14 +106,6 @@ public class Producto {
 
     public void setCategoria(Categoria categoria) {
         this.categoria = categoria;
-    }
-
-    public List<Movimiento> getMovimientos() {
-        return movimientos;
-    }
-
-    public void setMovimientos(List<Movimiento> movimientos) {
-        this.movimientos = movimientos;
     }
 
     @Override

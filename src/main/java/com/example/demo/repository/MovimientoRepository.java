@@ -11,4 +11,6 @@ import java.util.List;
 public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     List<Movimiento> findByProducto(Producto producto);
     List<Movimiento> findAllByOrderByFechaDesc();
+
+    boolean existsByProductoId(Long productoId);
 }
