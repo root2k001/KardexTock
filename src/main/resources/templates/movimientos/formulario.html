@@ -45,6 +45,19 @@
                                 </div>
                             </div>
 
+                            <!-- Solo para ENTRADAS: de quién viene la mercadería (opcional) -->
+                            <div class="mb-3" id="campoProveedor">
+                                <label for="proveedor" class="form-label">Proveedor <span class="text-muted small">(opcional, solo entradas)</span></label>
+                                <select class="form-select" id="proveedor" th:field="*{proveedor.id}">
+                                    <option value="">-- Sin proveedor --</option>
+                                    <option th:each="prov : ${proveedores}" th:value="${prov.id}"
+                                            th:text="${prov.razonSocial + ' (RUC ' + prov.ruc + ')'}"></option>
+                                </select>
+                                <div class="form-text" th:if="${proveedores.isEmpty()}">
+                                    No hay proveedores registrados.<a th:if="${esAdmin}" th:href="@{/proveedores/nuevo}" class="ms-1">Registrar uno</a>
+                                </div>
+                            </div>
+
                             <div class="mb-3">
                                 <label for="cantidad" class="form-label">Cantidad <span class="text-danger">*</span></label>
                                 <input type="number" class="form-control" id="cantidad" th:field="*{cantidad}"
@@ -77,5 +90,17 @@
 
     <footer th:replace="~{fragments/layout :: footer}"></footer>
     <div th:replace="~{fragments/layout :: scripts}"></div>
+    <script>
+        // Muestra el campo "Proveedor" solo cuando el movimiento es una ENTRADA
+        document.addEventListener('DOMContentLoaded', function () {
+            var tipo = document.getElementById('tipo');
+            var campoProveedor = document.getElementById('campoProveedor');
+            function actualizar() {
+                campoProveedor.style.display = tipo.value === 'ENTRADA' ? '' : 'none';
+            }
+            tipo.addEventListener('change', actualizar);
+            actualizar();
+        });
+    </script>
 </body>
 </html>

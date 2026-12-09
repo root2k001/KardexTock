@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Paginación reutilizable.
+  - pagina:  objeto Page de Spring Data
+  - ruta:    ruta de la lista, p. ej. '/productos'
+  - filtros: parámetros actuales sin "page" (p. ej. 'texto=arroz'), o '' si no hay
+-->
+<div th:fragment="paginacion(pagina, ruta, filtros)" th:if="${pagina.totalElements > 0}"
+     class="d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 py-3 border-top"
+     th:with="base=${filtros == '' ? ruta : ruta + '?' + filtros},
+              desde=${pagina.number - 2 < 0 ? 0 : pagina.number - 2},
+              hasta=${pagina.number + 2 > pagina.totalPages - 1 ? pagina.totalPages - 1 : pagina.number + 2}">
+    <small class="text-muted"
+           th:text="|Mostrando ${pagina.number * pagina.size + 1}–${pagina.number * pagina.size + pagina.numberOfElements} de ${pagina.totalElements}|">
+    </small>
+    <nav th:if="${pagina.totalPages > 1}" aria-label="Paginación">
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item" th:classappend="${pagina.first} ? 'disabled'">
+                <a class="page-link" th:href="@{${base}(page=${pagina.number - 1})}" aria-label="Anterior">&laquo;</a>
+            </li>
+            <li class="page-item" th:each="i : ${#numbers.sequence(desde, hasta)}"
+                th:classappend="${i == pagina.number} ? 'active'">
+                <a class="page-link" th:href="@{${base}(page=${i})}" th:text="${i + 1}"></a>
+            </li>
+            <li class="page-item" th:classappend="${pagina.last} ? 'disabled'">
+                <a class="page-link" th:href="@{${base}(page=${pagina.number + 1})}" aria-label="Siguiente">&raquo;</a>
+            </li>
+        </ul>
+    </nav>
+</div>
+
+</body>
+</html>

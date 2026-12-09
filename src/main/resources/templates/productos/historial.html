@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Historial de cambios - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <div class="page-header">
+            <h2>
+                <i class="bi bi-clock-history me-2" style="color: var(--color-primary);"></i>Historial de cambios
+            </h2>
+            <a th:href="@{/productos}" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left me-1"></i> Volver a productos
+            </a>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h4 class="mb-1 fw-bold" th:text="${producto.nombre}"></h4>
+                    <span class="badge bg-light text-dark border" th:text="${producto.categoria.nombre}"></span>
+                </div>
+                <a th:href="@{/kardex(productoId=${producto.id})}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-journal-text me-1"></i> Ver kardex (cambios de stock)
+                </a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive" th:if="${!historial.isEmpty()}">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Usuario</th>
+                                <th>Acción</th>
+                                <th>Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="c : ${historial}">
+                                <td class="text-nowrap" th:text="${#temporals.format(c.fecha, 'dd/MM/yyyy HH:mm:ss')}"></td>
+                                <td><i class="bi bi-person me-1 text-muted"></i><span th:text="${c.usuario}"></span></td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${c.accion == 'Creado'} ? 'badge-entrada' : (${c.accion == 'Eliminado'} ? 'badge-salida' : 'bg-secondary')"
+                                          th:text="${c.accion}"></span>
+                                </td>
+                                <td>
+                                    <ul class="mb-0 ps-3 small" th:if="${!c.cambios.isEmpty()}">
+                                        <li th:each="cambio : ${c.cambios}" th:text="${cambio}"></li>
+                                    </ul>
+                                    <span class="small text-muted" th:if="${c.cambios.isEmpty()}"
+                                          th:text="|${c.nombre} · ${c.categoria} · S/ ${#numbers.formatDecimal(c.precio, 1, 'COMMA', 2, 'POINT')} · stock mínimo ${c.stockMinimo}|"></span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:if="${historial.isEmpty()}" class="empty-state">
+                    <i class="bi bi-clock-history"></i>
+                    <p>Este producto no tiene cambios registrados desde que se activó la auditoría.</p>
+                </div>
+            </div>
+        </div>
+        <p class="small text-muted mt-2">
+            El stock no aparece aquí: cada cambio de stock es un movimiento y se ve en el kardex.
+        </p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

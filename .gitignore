@@ -34,3 +34,6 @@ build/
 
 ### Credenciales locales ###
 .env
+
+### Logs de la aplicación ###
+logs/

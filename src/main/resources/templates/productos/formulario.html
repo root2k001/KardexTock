@@ -55,6 +55,15 @@
                                     <div class="invalid-feedback" th:if="${#fields.hasErrors('categoria')}" th:errors="*{categoria}"></div>
                                 </div>
 
+                                <!-- Límite para las alertas de stock crítico -->
+                                <div class="col-md-6 mb-3">
+                                    <label for="stockMinimo" class="form-label">Stock mínimo <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="stockMinimo" th:field="*{stockMinimo}"
+                                           th:errorclass="is-invalid" min="0" required>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('stockMinimo')}" th:errors="*{stockMinimo}"></div>
+                                    <div class="form-text">Si el stock llega a este número, el producto aparece en las alertas.</div>
+                                </div>
+
                                 <!-- Al crear: stock inicial (se registra como movimiento de ENTRADA) -->
                                 <div class="col-md-6 mb-3" th:if="${producto.id == null}">
                                     <label for="stock" class="form-label">Stock inicial</label>

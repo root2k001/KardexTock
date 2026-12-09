@@ -2,10 +2,15 @@ package com.example.demo.controller;
 
 import com.example.demo.exception.NegocioException;
 import com.example.demo.model.Producto;
+import com.example.demo.service.AuditoriaService;
 import com.example.demo.service.CategoriaService;
 import com.example.demo.service.ProductoService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -22,9 +27,35 @@ public class ProductoController {
     @Autowired
     private CategoriaService categoriaService;
 
+    @Autowired
+    private AuditoriaService auditoriaService;
+
+    private static final int TAMANO_PAGINA = 10;
+
+    /**
+     * Lista paginada con búsqueda por nombre, filtro por categoría y
+     * opción de ver solo los productos en stock crítico.
+     */
     @GetMapping
-    public String listar(Model model) {
-        model.addAttribute("productos", productoService.listarTodos());
+    public String listar(@RequestParam(required = false) String texto,
+                         @RequestParam(required = false) Long categoriaId,
+                         @RequestParam(defaultValue = "false") boolean stockCritico,
+                         @RequestParam(defaultValue = "0") int page,
+                         Model model) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), TAMANO_PAGINA, Sort.by("nombre"));
+        Page<Producto> pagina = productoService.buscar(texto, categoriaId, stockCritico, pageable);
+        if (pagina.getTotalPages() > 0 && pagina.getNumber() >= pagina.getTotalPages()) {
+            // Se pidió una página que ya no existe: mostrar la última
+            pagina = productoService.buscar(texto, categoriaId, stockCritico,
+                    pageable.withPage(pagina.getTotalPages() - 1));
+        }
+        model.addAttribute("pagina", pagina);
+        model.addAttribute("categorias", categoriaService.listarTodas());
+        model.addAttribute("texto", texto);
+        model.addAttribute("categoriaId", categoriaId);
+        model.addAttribute("stockCritico", stockCritico);
+        model.addAttribute("hayFiltros", texto != null || categoriaId != null || stockCritico);
+        model.addAttribute("filtros", UrlUtil.filtrosActuales());
         return "productos/lista";
     }
 
@@ -81,7 +112,20 @@ public class ProductoController {
         return "productos/formulario";
     }
 
-    @GetMapping("/eliminar/{id}")
+    /** Historial de auditoría: quién y cuándo creó o modificó el producto. */
+    @GetMapping("/{id}/historial")
+    public String historial(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
+        try {
+            model.addAttribute("producto", productoService.buscarPorId(id));
+            model.addAttribute("historial", auditoriaService.historialDeProducto(id));
+        } catch (NegocioException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/productos";
+        }
+        return "productos/historial";
+    }
+
+    @PostMapping("/eliminar/{id}")
     public String eliminar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
             productoService.eliminar(id);

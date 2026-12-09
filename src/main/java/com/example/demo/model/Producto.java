@@ -5,7 +5,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
+import org.hibernate.envers.RelationTargetAuditMode;
 
+@Audited
 @Entity
 @Table(name = "productos")
 public class Producto {
@@ -33,13 +38,23 @@ public class Producto {
      * En el formulario de creación se usa como "stock inicial", que se registra
      * como un movimiento de ENTRADA.
      */
+    @NotAudited // el stock cambia con cada movimiento; su historial es el kardex
     @PositiveOrZero(message = "El stock no puede ser negativo")
     @Column(nullable = false)
     private Integer stock = 0;
 
+    /** Límite de alerta: si el stock es menor o igual, el producto está en stock crítico. */
+    @NotNull(message = "El stock mínimo es obligatorio")
+    @PositiveOrZero(message = "El stock mínimo no puede ser negativo")
+    @ColumnDefault("5")
+    @Column(name = "stock_minimo", nullable = false)
+    private Integer stockMinimo = 5;
+
     @NotNull(message = "Seleccione una categoría")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "categoria_id", nullable = false)
+    // El historial guarda el id de la categoría; el nombre se lee de la tabla actual
+    @Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
     private Categoria categoria;
 
     // Nota: no se mapea la lista de movimientos aquí a propósito. Con
@@ -98,6 +113,19 @@ public class Producto {
 
     public void setStock(Integer stock) {
         this.stock = stock;
+    }
+
+    public Integer getStockMinimo() {
+        return stockMinimo;
+    }
+
+    public void setStockMinimo(Integer stockMinimo) {
+        this.stockMinimo = stockMinimo;
+    }
+
+    /** true si el stock está en el nivel de alerta (stock <= stock mínimo). */
+    public boolean isStockBajo() {
+        return stock != null && stockMinimo != null && stock <= stockMinimo;
     }
 
     public Categoria getCategoria() {

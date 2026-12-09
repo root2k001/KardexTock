@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Importar ' + ${#strings.toLowerCase(tipo.titulo)} + ' - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in" th:with="esProductos=${tipo.name() == 'PRODUCTOS'}">
+        <!-- Mensajes -->
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${param.expirado}" class="alert alert-warning alert-dismissible fade show" role="alert">
+            <i class="bi bi-info-circle me-2"></i>
+            No hay filas rechazadas para descargar. Vuelva a importar el archivo.
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Header -->
+        <div class="page-header">
+            <h2>
+                <i class="bi bi-upload me-2" style="color: var(--color-primary);"></i>
+                <span th:text="|Importar ${#strings.toLowerCase(tipo.titulo)}|">Importar productos</span>
+            </h2>
+            <a th:href="@{/{ruta}(ruta=${tipo.ruta})}" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left me-1"></i> Volver a <span th:text="${#strings.toLowerCase(tipo.titulo)}">productos</span>
+            </a>
+        </div>
+
+        <!-- Resultado de la última importación -->
+        <div th:if="${resultado}" class="card mb-4" th:with="r=${resultado}">
+            <div class="card-body">
+                <div class="alert mb-3" th:classappend="${r.importadas > 0 ? 'alert-success' : 'alert-warning'}" role="status">
+                    <i class="bi me-2" th:classappend="${r.importadas > 0 ? 'bi-check-circle' : 'bi-exclamation-circle'}"></i>
+                    <strong th:text="|Se importaron ${r.importadas} de ${r.total()} filas|">Se importaron 0 de 0 filas</strong>
+                    <span th:text="|de “${r.archivo}”.|"></span>
+                    <span th:if="${!r.categoriasCreadas.isEmpty()}"
+                          th:text="|Categorías nuevas: ${#strings.listJoin(r.categoriasCreadas, ', ')}.|"></span>
+                </div>
+
+                <div th:if="${r.hayRechazadas()}">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h6 class="mb-0">
+                            <i class="bi bi-x-octagon me-1 text-danger"></i>
+                            <span th:text="|${r.rechazadas.size()} filas rechazadas|">filas rechazadas</span>
+                        </h6>
+                        <a th:href="@{/importar/{ruta}/rechazadas(ruta=${tipo.ruta})}" class="btn btn-sm btn-success">
+                            <i class="bi bi-download me-1"></i> Descargar filas rechazadas (.xlsx)
+                        </a>
+                    </div>
+                    <p class="small text-muted mb-2">
+                        Corrija las filas en el archivo descargado y súbalo de nuevo: las columnas
+                        “Fila original” y “Motivo” se ignoran al importar.
+                    </p>
+                    <div class="table-responsive tabla-rechazadas">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="text-end">Fila</th>
+                                    <th th:text="${tipo.columnas[0]}">Nombre</th>
+                                    <th>Motivo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="f, i : ${r.rechazadas}" th:if="${i.index < 100}">
+                                    <td class="text-end font-monospace" th:text="${f.fila}">2</td>
+                                    <td th:text="${f.valores[0].isBlank() ? '—' : f.valores[0]}"></td>
+                                    <td class="text-danger small" th:text="${f.motivo}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p th:if="${r.rechazadas.size() > 100}" class="small text-muted mt-2 mb-0"
+                       th:text="|Se muestran las primeras 100; el archivo descargable tiene las ${r.rechazadas.size()}.|"></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Paso 1: plantilla -->
+            <div class="col-lg-5">
+                <div class="card h-100">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><span class="badge rounded-pill text-bg-primary me-2">1</span>Prepare el archivo</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="mb-2">Descargue la plantilla y complete una fila por registro, sin cambiar los títulos:</p>
+                        <ul class="small mb-3" th:if="${esProductos}">
+                            <li><strong>Nombre</strong> <span class="text-danger">*</span> (no debe existir ya)</li>
+                            <li>Descripción</li>
+                            <li><strong>Precio</strong> <span class="text-danger">*</span> (24.50 o 24,50)</li>
+                            <li>Stock inicial (0 si se deja vacío; se registra como ENTRADA)</li>
+                            <li>Stock mínimo (5 si se deja vacío)</li>
+                            <li><strong>Categoría</strong> <span class="text-danger">*</span> (si no existe, se crea)</li>
+                        </ul>
+                        <ul class="small mb-3" th:unless="${esProductos}">
+                            <li><strong>RUC</strong> <span class="text-danger">*</span> (11 dígitos válidos, no debe existir ya)</li>
+                            <li><strong>Razón social</strong> <span class="text-danger">*</span></li>
+                            <li>Dirección, Teléfono y Correo</li>
+                        </ul>
+                        <a th:href="@{/importar/{ruta}/plantilla(ruta=${tipo.ruta})}" class="btn btn-success">
+                            <i class="bi bi-file-earmark-excel me-1"></i> Descargar plantilla (.xlsx)
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Paso 2: subir -->
+            <div class="col-lg-7">
+                <div class="card h-100">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><span class="badge rounded-pill text-bg-primary me-2">2</span>Suba el archivo</h5>
+                    </div>
+                    <div class="card-body">
+                        <form th:action="@{/importar/{ruta}(ruta=${tipo.ruta})}" method="post" enctype="multipart/form-data">
+                            <div class="mb-3">
+                                <label for="archivo" class="form-label">Archivo Excel (.xlsx) o CSV <span class="text-danger">*</span></label>
+                                <input type="file" class="form-control" id="archivo" name="archivo" accept=".xlsx,.csv" required>
+                                <div class="form-text" th:text="|Máximo 5 MB y ${maxFilas} filas. Las filas con errores no se importan; podrá descargarlas con el motivo.|"></div>
+                            </div>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-upload me-1"></i> Importar
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

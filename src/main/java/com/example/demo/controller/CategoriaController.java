@@ -59,7 +59,7 @@ public class CategoriaController {
         return "categorias/formulario";
     }
 
-    @GetMapping("/eliminar/{id}")
+    @PostMapping("/eliminar/{id}")
     public String eliminar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
             categoriaService.eliminar(id);

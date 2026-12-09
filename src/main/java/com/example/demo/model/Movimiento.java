@@ -4,10 +4,13 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "movimientos")
 public class Movimiento {
 
@@ -19,6 +22,11 @@ public class Movimiento {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "producto_id", nullable = false)
     private Producto producto;
+
+    /** Proveedor de la mercadería. Opcional y solo aplica a las ENTRADAS. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "proveedor_id")
+    private Proveedor proveedor;
 
     @NotNull(message = "Seleccione el tipo de movimiento")
     @Enumerated(EnumType.STRING)
@@ -36,6 +44,11 @@ public class Movimiento {
     @Size(max = 500, message = "La observación no puede superar los 500 caracteres")
     @Column(length = 500)
     private String observacion;
+
+    /** Usuario que registró el movimiento ("sistema" si no había sesión iniciada). */
+    @CreatedBy
+    @Column(name = "registrado_por", length = 50, updatable = false)
+    private String registradoPor;
 
     // Constructores
     public Movimiento() {
@@ -74,6 +87,14 @@ public class Movimiento {
         this.producto = producto;
     }
 
+    public Proveedor getProveedor() {
+        return proveedor;
+    }
+
+    public void setProveedor(Proveedor proveedor) {
+        this.proveedor = proveedor;
+    }
+
     public TipoMovimiento getTipo() {
         return tipo;
     }
@@ -100,6 +121,14 @@ public class Movimiento {
 
     public String getObservacion() {
         return observacion;
+    }
+
+    public String getRegistradoPor() {
+        return registradoPor;
+    }
+
+    public void setRegistradoPor(String registradoPor) {
+        this.registradoPor = registradoPor;
     }
 
     public void setObservacion(String observacion) {

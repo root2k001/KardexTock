@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Proveedores - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <!-- Mensajes flash -->
+        <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            <span th:text="${mensaje}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Header -->
+        <div class="page-header">
+            <h2><i class="bi bi-truck me-2" style="color: var(--color-warning);"></i>Proveedores</h2>
+            <div th:if="${esAdmin}" class="d-flex gap-2">
+                <a th:href="@{/importar/proveedores}" class="btn btn-outline-primary" title="Cargar varios proveedores desde Excel o CSV">
+                    <i class="bi bi-upload me-1"></i> Importar
+                </a>
+                <a th:href="@{/proveedores/nuevo}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1"></i> Nuevo Proveedor
+                </a>
+            </div>
+        </div>
+
+        <!-- Tabla -->
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table" th:if="${!proveedores.isEmpty()}">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>RUC</th>
+                                <th>Razón social</th>
+                                <th>Contacto</th>
+                                <th>Dirección</th>
+                                <th th:if="${esAdmin}" class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="proveedor, iterStat : ${proveedores}">
+                                <td th:text="${iterStat.count}"></td>
+                                <td class="font-monospace" th:text="${proveedor.ruc}"></td>
+                                <td><strong th:text="${proveedor.razonSocial}"></strong></td>
+                                <td>
+                                    <div th:if="${proveedor.telefono != null}">
+                                        <i class="bi bi-telephone me-1 text-muted"></i><span th:text="${proveedor.telefono}"></span>
+                                    </div>
+                                    <div th:if="${proveedor.email != null}">
+                                        <i class="bi bi-envelope me-1 text-muted"></i>
+                                        <a th:href="'mailto:' + ${proveedor.email}" th:text="${proveedor.email}"></a>
+                                    </div>
+                                    <span th:if="${proveedor.telefono == null and proveedor.email == null}" class="text-muted">—</span>
+                                </td>
+                                <td th:text="${proveedor.direccion ?: '—'}"
+                                    th:classappend="${proveedor.direccion == null ? 'text-muted' : ''}"></td>
+                                <td th:if="${esAdmin}" class="text-center text-nowrap">
+                                    <a th:href="@{/proveedores/editar/{id}(id=${proveedor.id})}"
+                                       class="btn btn-warning btn-sm me-1" title="Editar">
+                                        <i class="bi bi-pencil-fill"></i> Editar
+                                    </a>
+                                    <form th:action="@{/proveedores/eliminar/{id}(id=${proveedor.id})}" method="post"
+                                          class="d-inline"
+                                          onsubmit="return confirm('¿Estás seguro de eliminar este proveedor?')">
+                                        <button type="submit" class="btn btn-danger btn-sm" title="Eliminar">
+                                            <i class="bi bi-trash-fill"></i> Eliminar
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div th:if="${proveedores.isEmpty()}" class="empty-state">
+                    <i class="bi bi-truck"></i>
+                    <p>No hay proveedores registrados aún.</p>
+                    <a th:if="${esAdmin}" th:href="@{/proveedores/nuevo}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i> Registrar el primero
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>
