@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${titulo} + ' - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <div class="row justify-content-center">
+            <div class="col-md-7">
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-truck me-2" style="color: var(--color-warning);"></i>
+                            <span th:text="${titulo}">Formulario Proveedor</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form th:action="@{/proveedores/guardar}" th:object="${proveedor}" method="post">
+                            <!-- ID oculto para edición -->
+                            <input type="hidden" th:field="*{id}">
+
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label for="ruc" class="form-label">RUC <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control font-monospace" id="ruc" th:field="*{ruc}"
+                                           th:errorclass="is-invalid" maxlength="11" inputmode="numeric"
+                                           pattern="\d{11}" title="11 dígitos" placeholder="20123456786" required>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('ruc')}" th:errors="*{ruc}"></div>
+                                </div>
+                                <div class="col-md-8 mb-3">
+                                    <label for="razonSocial" class="form-label">Razón social <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="razonSocial" th:field="*{razonSocial}"
+                                           th:errorclass="is-invalid" maxlength="200"
+                                           placeholder="Ej: Distribuidora Andina S.A.C." required>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('razonSocial')}" th:errors="*{razonSocial}"></div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-5 mb-3">
+                                    <label for="telefono" class="form-label">Teléfono</label>
+                                    <input type="tel" class="form-control" id="telefono" th:field="*{telefono}"
+                                           th:errorclass="is-invalid" maxlength="20" placeholder="Ej: 987 654 321">
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('telefono')}" th:errors="*{telefono}"></div>
+                                </div>
+                                <div class="col-md-7 mb-3">
+                                    <label for="email" class="form-label">Correo electrónico</label>
+                                    <input type="email" class="form-control" id="email" th:field="*{email}"
+                                           th:errorclass="is-invalid" maxlength="150" placeholder="ventas@proveedor.com">
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="direccion" class="form-label">Dirección</label>
+                                <input type="text" class="form-control" id="direccion" th:field="*{direccion}"
+                                       th:errorclass="is-invalid" maxlength="300" placeholder="Av. ..., Lima">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('direccion')}" th:errors="*{direccion}"></div>
+                            </div>
+
+                            <div class="d-flex justify-content-between">
+                                <a th:href="@{/proveedores}" class="btn btn-outline-primary">
+                                    <i class="bi bi-arrow-left me-1"></i> Volver
+                                </a>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-check-lg me-1"></i> Guardar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

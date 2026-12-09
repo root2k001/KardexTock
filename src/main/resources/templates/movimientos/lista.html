@@ -20,31 +20,81 @@
         <!-- Header -->
         <div class="page-header">
             <h2><i class="bi bi-arrow-left-right me-2" style="color: var(--color-success);"></i>Movimientos de Inventario</h2>
-            <a th:href="@{/movimientos/nuevo}" class="btn btn-primary">
-                <i class="bi bi-plus-lg me-1"></i> Nuevo Movimiento
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a th:href="@{${filtros == '' ? '/movimientos/excel' : '/movimientos/excel?' + filtros}}"
+                   class="btn btn-success" th:classappend="${pagina.totalElements == 0} ? 'disabled'">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
+                </a>
+                <a th:href="@{/movimientos/nuevo}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1"></i> Nuevo Movimiento
+                </a>
+            </div>
+        </div>
+
+        <!-- Filtros -->
+        <div class="card filtros-card mb-3">
+            <div class="card-body">
+                <form th:action="@{/movimientos}" method="get" class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label for="fProducto" class="form-label small mb-1">Producto</label>
+                        <select id="fProducto" name="productoId" class="form-select">
+                            <option value="">Todos</option>
+                            <option th:each="p : ${productos}" th:value="${p.id}" th:text="${p.nombre}"
+                                    th:selected="${p.id == productoId}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="fTipo" class="form-label small mb-1">Tipo</label>
+                        <select id="fTipo" name="tipo" class="form-select">
+                            <option value="">Todos</option>
+                            <option th:each="t : ${tipos}" th:value="${t}" th:text="${t}"
+                                    th:selected="${t == tipo}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="fDesde" class="form-label small mb-1">Desde</label>
+                        <input type="date" id="fDesde" name="desde" class="form-control" th:value="${desde}">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="fHasta" class="form-label small mb-1">Hasta</label>
+                        <input type="date" id="fHasta" name="hasta" class="form-control" th:value="${hasta}">
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-fill">
+                            <i class="bi bi-funnel me-1"></i> Filtrar
+                        </button>
+                        <a th:if="${hayFiltros}" th:href="@{/movimientos}" class="btn btn-outline-primary" title="Quitar filtros">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    </div>
+                </form>
+            </div>
         </div>
 
         <!-- Tabla -->
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table" th:if="${!movimientos.isEmpty()}">
+                    <table class="table" th:if="${!pagina.isEmpty()}">
                         <thead>
                             <tr>
                                 <th>#</th>
+                                <th>Fecha</th>
                                 <th>Producto</th>
                                 <th class="text-center">Tipo</th>
                                 <th class="text-center">Cantidad</th>
-                                <th>Fecha</th>
+                                <th>Proveedor</th>
                                 <th>Observación</th>
+                                <th>Registrado por</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="mov, iterStat : ${movimientos}">
-                                <td th:text="${iterStat.count}"></td>
+                            <tr th:each="mov, iterStat : ${pagina.content}">
+                                <td th:text="${pagina.number * pagina.size + iterStat.count}"></td>
+                                <td class="text-nowrap" th:text="${#temporals.format(mov.fecha, 'dd/MM/yyyy HH:mm')}"></td>
                                 <td>
-                                    <strong th:text="${mov.producto.nombre}"></strong>
+                                    <a th:href="@{/kardex(productoId=${mov.producto.id})}" class="fw-semibold text-decoration-none"
+                                       th:text="${mov.producto.nombre}" title="Ver kardex del producto"></a>
                                 </td>
                                 <td class="text-center">
                                     <span th:if="${mov.tipo.name() == 'ENTRADA'}" class="badge badge-entrada">
@@ -55,16 +105,26 @@
                                     </span>
                                 </td>
                                 <td class="text-center fw-semibold" th:text="${mov.cantidad}"></td>
-                                <td th:text="${#temporals.format(mov.fecha, 'dd/MM/yyyy HH:mm')}"></td>
-                                <td th:text="${mov.observacion ?: '—'}" 
+                                <td th:text="${mov.proveedor != null ? mov.proveedor.razonSocial : '—'}"
+                                    th:classappend="${mov.proveedor == null ? 'text-muted' : ''}"></td>
+                                <td th:text="${mov.observacion ?: '—'}"
                                     th:classappend="${mov.observacion == null ? 'text-muted' : ''}"></td>
+                                <td class="text-nowrap" th:text="${mov.registradoPor ?: '—'}"
+                                    th:classappend="${mov.registradoPor == null ? 'text-muted' : ''}"></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <!-- Empty State -->
-                <div th:if="${movimientos.isEmpty()}" class="empty-state">
+                <div th:replace="~{fragments/paginacion :: paginacion(${pagina}, '/movimientos', ${filtros})}"></div>
+
+                <!-- Sin resultados -->
+                <div th:if="${pagina.isEmpty() and hayFiltros}" class="empty-state">
+                    <i class="bi bi-search"></i>
+                    <p>No hay movimientos que cumplan esos filtros.</p>
+                    <a th:href="@{/movimientos}" class="btn btn-outline-primary btn-sm">Ver todos</a>
+                </div>
+                <div th:if="${pagina.isEmpty() and !hayFiltros}" class="empty-state">
                     <i class="bi bi-arrow-left-right"></i>
                     <p>No hay movimientos registrados aún.</p>
                     <a th:href="@{/movimientos/nuevo}" class="btn btn-primary btn-sm">

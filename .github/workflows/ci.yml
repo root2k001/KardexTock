@@ -1,0 +1,46 @@
+# Integración continua: ejecuta todas las pruebas en cada pull request (y en cada push a main).
+# Las pruebas usan H2 en memoria, así que no necesitan MySQL ni el archivo .env.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas (./mvnw test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Ejecutar las pruebas
+        run: |
+          chmod +x mvnw
+          ./mvnw -B test
+
+      - name: Guardar los reportes si fallan
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-de-pruebas
+          path: |
+            target/surefire-reports/
+            target/logs/
+          retention-days: 7

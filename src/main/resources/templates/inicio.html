@@ -4,65 +4,355 @@
 <body>
     <nav th:replace="~{fragments/layout :: navbar}"></nav>
 
-    <!-- Hero Section -->
-    <section class="hero-section">
-        <div class="container">
-            <h1 class="hero-title">Bienvenido a <span style="color: #818cf8;">KardexTock</span></h1>
-            <p class="hero-subtitle">
-                Gestiona tu inventario de manera simple e inteligente.
-                Control total de tus productos, categorías y movimientos de stock.
-            </p>
+    <!-- Encabezado -->
+    <section class="hero-section hero-compact">
+        <div class="container d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1 class="hero-title mb-1">Panel de <span style="color: #818cf8;">control</span></h1>
+                <p class="hero-subtitle mb-0">
+                    Resumen de tu inventario al
+                    <span th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy HH:mm')}"></span>
+                </p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a th:href="@{/movimientos/nuevo}" class="btn btn-light fw-semibold">
+                    <i class="bi bi-plus-circle me-1"></i> Registrar movimiento
+                </a>
+                <a th:if="${esAdmin}" th:href="@{/productos/nuevo}" class="btn btn-outline-light">
+                    <i class="bi bi-box me-1"></i> Nuevo producto
+                </a>
+            </div>
         </div>
     </section>
 
-    <!-- Feature Cards -->
-    <main class="container py-5">
-        <div class="row g-4 animate-in">
-            <!-- Categorías -->
-            <div class="col-md-4">
-                <div class="feature-card">
-                    <div class="feature-icon icon-categorias">
-                        <i class="bi bi-tags-fill"></i>
+    <main class="container py-4 animate-in" th:with="r=${resumen}">
+
+        <!-- Indicadores -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="kpi-card">
+                    <div class="kpi-icon icon-productos"><i class="bi bi-box-fill"></i></div>
+                    <div>
+                        <div class="kpi-valor" th:text="${r.totalProductos}">0</div>
+                        <div class="kpi-label">Productos</div>
                     </div>
-                    <h5>Categorías</h5>
-                    <p>Organiza tus productos en categorías para una mejor gestión y búsqueda.</p>
-                    <a th:href="@{/categorias}" class="btn btn-outline-primary">
-                        <i class="bi bi-arrow-right me-1"></i> Gestionar
-                    </a>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="kpi-card">
+                    <div class="kpi-icon icon-categorias"><i class="bi bi-stack"></i></div>
+                    <div>
+                        <div class="kpi-valor" th:text="${#numbers.formatInteger(r.unidadesEnStock, 1, 'COMMA')}">0</div>
+                        <div class="kpi-label">Unidades en stock</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="kpi-card">
+                    <div class="kpi-icon icon-movimientos"><i class="bi bi-cash-stack"></i></div>
+                    <div>
+                        <div class="kpi-valor kpi-valor-sm"
+                             th:text="'S/ ' + ${#numbers.formatDecimal(r.valorInventario, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</div>
+                        <div class="kpi-label">Valor a precio de venta</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <a th:href="@{/productos(stockCritico=true)}" class="text-decoration-none">
+                    <div class="kpi-card" th:classappend="${r.totalStockCritico > 0} ? 'kpi-alerta'">
+                        <div class="kpi-icon icon-alerta"><i class="bi bi-exclamation-triangle-fill"></i></div>
+                        <div>
+                            <div class="kpi-valor" th:text="${r.totalStockCritico}">0</div>
+                            <div class="kpi-label">Stock crítico</div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="kpi-card">
+                    <div class="kpi-icon icon-movimientos"><i class="bi bi-arrow-down-circle-fill"></i></div>
+                    <div>
+                        <div class="kpi-valor" th:text="${r.entradasHoy}">0</div>
+                        <div class="kpi-label">Entradas hoy (u.)</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="kpi-card">
+                    <div class="kpi-icon icon-kardex"><i class="bi bi-arrow-up-circle-fill"></i></div>
+                    <div>
+                        <div class="kpi-valor" th:text="${r.salidasHoy}">0</div>
+                        <div class="kpi-label">Salidas hoy (u.)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tendencia mensual: entradas vs. salidas -->
+        <div class="card mb-4" th:with="t=${tendencia}">
+            <div class="card-header bg-white">
+                <i class="bi bi-bar-chart-fill me-2" style="color: var(--color-primary);"></i>Entradas y salidas por mes
+                <span class="small text-muted ms-1"
+                      th:text="|(unidades, últimos ${t.meses.size()} meses)|">(unidades, últimos 6 meses)</span>
+            </div>
+            <div class="card-body">
+                <div class="grafico-contenedor">
+                    <canvas id="graficoTendencia" role="img"
+                            th:aria-label="|Gráfico de columnas: unidades que entraron y salieron por mes, de ${t.meses[0]} a ${t.meses[t.meses.size() - 1]}. Los valores están en la tabla de abajo.|"></canvas>
+                </div>
+                <details class="mt-2">
+                    <summary class="small text-muted">Ver los datos como tabla</summary>
+                    <div class="table-responsive mt-2">
+                        <table class="table table-sm tabla-numeros mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Mes</th>
+                                    <th class="text-end">Entradas (u.)</th>
+                                    <th class="text-end">Salidas (u.)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="mes, i : ${t.meses}">
+                                    <td th:text="${mes}"></td>
+                                    <td class="text-end" th:text="${t.entradas[i.index]}"></td>
+                                    <td class="text-end" th:text="${t.salidas[i.index]}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Alertas de stock crítico -->
+            <div class="col-lg-7">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-exclamation-triangle-fill me-2 text-warning"></i>Alertas de stock crítico</span>
+                        <a th:if="${r.totalStockCritico > 0}" th:href="@{/productos(stockCritico=true)}" class="small">Ver en productos</a>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" th:if="${r.totalStockCritico > 0}">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th class="text-center">Stock</th>
+                                        <th class="text-center">Mínimo</th>
+                                        <th class="text-center">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="p : ${r.productosStockCritico}">
+                                        <td>
+                                            <strong th:text="${p.nombre}"></strong><br>
+                                            <small class="text-muted" th:text="${p.categoria.nombre}"></small>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge" th:classappend="${p.stock == 0} ? 'badge-salida' : 'badge-stock-bajo'"
+                                                  th:text="${p.stock == 0} ? 'Agotado' : ${p.stock}"></span>
+                                        </td>
+                                        <td class="text-center" th:text="${p.stockMinimo}"></td>
+                                        <td class="text-center">
+                                            <a th:href="@{/movimientos/nuevo(productoId=${p.id}, tipo='ENTRADA')}"
+                                               class="btn btn-success btn-sm">
+                                                <i class="bi bi-plus-lg"></i> Reponer
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div th:if="${r.totalStockCritico == 0}" class="empty-state">
+                            <i class="bi bi-check-circle text-success"></i>
+                            <p>Todo en orden: ningún producto está en stock crítico.</p>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Productos -->
-            <div class="col-md-4">
-                <div class="feature-card">
-                    <div class="feature-icon icon-productos">
-                        <i class="bi bi-box-fill"></i>
+            <!-- Últimos movimientos -->
+            <div class="col-lg-5">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-clock-history me-2" style="color: var(--color-primary);"></i>Últimos movimientos</span>
+                        <a th:href="@{/movimientos}" class="small">Ver todos</a>
                     </div>
-                    <h5>Productos</h5>
-                    <p>Registra, edita y consulta todos los productos de tu inventario.</p>
-                    <a th:href="@{/productos}" class="btn btn-outline-primary">
-                        <i class="bi bi-arrow-right me-1"></i> Gestionar
-                    </a>
+                    <div class="card-body p-0">
+                        <ul class="list-group list-group-flush" th:if="${!r.ultimosMovimientos.isEmpty()}">
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3"
+                                th:each="m : ${r.ultimosMovimientos}">
+                                <div class="me-2">
+                                    <a th:href="@{/kardex(productoId=${m.producto.id})}" class="fw-semibold text-decoration-none text-dark"
+                                       th:text="${m.producto.nombre}"></a><br>
+                                    <small class="text-muted" th:text="${#temporals.format(m.fecha, 'dd/MM/yyyy HH:mm')}"></small>
+                                </div>
+                                <span th:if="${m.tipo.name() == 'ENTRADA'}" class="badge badge-entrada text-nowrap">
+                                    <i class="bi bi-arrow-down"></i> +<span th:text="${m.cantidad}"></span>
+                                </span>
+                                <span th:if="${m.tipo.name() == 'SALIDA'}" class="badge badge-salida text-nowrap">
+                                    <i class="bi bi-arrow-up"></i> −<span th:text="${m.cantidad}"></span>
+                                </span>
+                            </li>
+                        </ul>
+                        <div th:if="${r.ultimosMovimientos.isEmpty()}" class="empty-state">
+                            <i class="bi bi-arrow-left-right"></i>
+                            <p>Aún no hay movimientos registrados.</p>
+                        </div>
+                    </div>
                 </div>
             </div>
+        </div>
 
-            <!-- Movimientos -->
-            <div class="col-md-4">
-                <div class="feature-card">
-                    <div class="feature-icon icon-movimientos">
-                        <i class="bi bi-arrow-left-right"></i>
-                    </div>
-                    <h5>Movimientos</h5>
-                    <p>Registra entradas y salidas de stock con trazabilidad completa.</p>
-                    <a th:href="@{/movimientos}" class="btn btn-outline-primary">
-                        <i class="bi bi-arrow-right me-1"></i> Gestionar
-                    </a>
-                </div>
+        <!-- Accesos rápidos -->
+        <div class="row g-3 mt-2">
+            <div class="col-6 col-md">
+                <a th:href="@{/categorias}" class="acceso-rapido">
+                    <span class="feature-icon icon-categorias"><i class="bi bi-tags-fill"></i></span>
+                    <span>Categorías <small th:text="'(' + ${r.totalCategorias} + ')'"></small></span>
+                </a>
+            </div>
+            <div class="col-6 col-md">
+                <a th:href="@{/productos}" class="acceso-rapido">
+                    <span class="feature-icon icon-productos"><i class="bi bi-box-fill"></i></span>
+                    <span>Productos</span>
+                </a>
+            </div>
+            <div class="col-6 col-md">
+                <a th:href="@{/proveedores}" class="acceso-rapido">
+                    <span class="feature-icon icon-proveedores"><i class="bi bi-truck"></i></span>
+                    <span>Proveedores <small th:text="'(' + ${r.totalProveedores} + ')'"></small></span>
+                </a>
+            </div>
+            <div class="col-6 col-md">
+                <a th:href="@{/movimientos}" class="acceso-rapido">
+                    <span class="feature-icon icon-movimientos"><i class="bi bi-arrow-left-right"></i></span>
+                    <span>Movimientos</span>
+                </a>
+            </div>
+            <div class="col-12 col-md">
+                <a th:href="@{/kardex}" class="acceso-rapido">
+                    <span class="feature-icon icon-kardex"><i class="bi bi-journal-text"></i></span>
+                    <span>Kardex</span>
+                </a>
             </div>
         </div>
     </main>
 
     <footer th:replace="~{fragments/layout :: footer}"></footer>
     <div th:replace="~{fragments/layout :: scripts}"></div>
+
+    <!-- Chart.js: gráfico de entradas y salidas por mes -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script th:inline="javascript">
+        (function () {
+            const lienzo = document.getElementById('graficoTendencia');
+            if (!lienzo || typeof Chart === 'undefined') {
+                return; // sin conexión al CDN: la tabla sigue mostrando los datos
+            }
+            const meses = /*[[${tendencia.meses}]]*/ [];
+            const entradas = /*[[${tendencia.entradas}]]*/ [];
+            const salidas = /*[[${tendencia.salidas}]]*/ [];
+
+            // Colores de la paleta validada (posiciones 1 y 2) y tintas neutras para el texto
+            const AZUL = '#257de0', NARANJA = '#f47230';
+            const TINTA = '#191919', TINTA_2 = '#666666', REJILLA = '#e7e7e7', EJE = '#c2c2c2';
+            const fuente = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
+            const formato = (n) => Number(n).toLocaleString('es-PE');
+            const ultimo = meses.length - 1;
+
+            // Etiqueta directa solo en las columnas del mes actual (no en todas)
+            const etiquetaMesActual = {
+                id: 'etiquetaMesActual',
+                afterDatasetsDraw(chart) {
+                    const ctx = chart.ctx;
+                    ctx.save();
+                    ctx.fillStyle = TINTA;
+                    ctx.font = '600 12px ' + fuente;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'bottom';
+                    chart.data.datasets.forEach((serie, i) => {
+                        const meta = chart.getDatasetMeta(i);
+                        const columna = meta.data[ultimo];
+                        if (!meta.hidden && columna) {
+                            ctx.fillText(formato(serie.data[ultimo]), columna.x, columna.y - 4);
+                        }
+                    });
+                    ctx.restore();
+                }
+            };
+
+            const serie = (nombre, datos, color, colorHover) => ({
+                label: nombre,
+                data: datos,
+                backgroundColor: color,
+                hoverBackgroundColor: colorHover,
+                borderColor: color,
+                borderWidth: 0,
+                borderRadius: {topLeft: 4, topRight: 4},
+                borderSkipped: 'start',
+                maxBarThickness: 24,
+                barPercentage: 0.8,
+                categoryPercentage: 0.6
+            });
+
+            new Chart(lienzo, {
+                type: 'bar',
+                data: {
+                    labels: meses,
+                    datasets: [
+                        serie('Entradas', entradas, AZUL, '#519ced'),
+                        serie('Salidas', salidas, NARANJA, '#f68d58')
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    layout: {padding: {top: 0}},
+                    interaction: {mode: 'index', intersect: false},
+                    font: {family: fuente},
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            align: 'start',
+                            labels: {color: TINTA_2, boxWidth: 12, boxHeight: 12, font: {family: fuente}}
+                        },
+                        tooltip: {
+                            backgroundColor: '#ffffff',
+                            titleColor: TINTA_2,
+                            bodyColor: TINTA,
+                            borderColor: 'rgba(11,11,11,0.10)',
+                            borderWidth: 1,
+                            padding: 10,
+                            usePointStyle: true,
+                            bodyFont: {family: fuente, weight: '600'},
+                            titleFont: {family: fuente, weight: '400'},
+                            callbacks: {
+                                label: (c) => ' ' + formato(c.parsed.y) + ' u.  ' + c.dataset.label,
+                                labelPointStyle: () => ({pointStyle: 'line', rotation: 0})
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {display: false},
+                            border: {color: EJE},
+                            ticks: {color: TINTA_2, font: {family: fuente}}
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grace: "8%", // aire para la etiqueta del mes actual
+                            grid: {color: REJILLA},
+                            border: {display: false},
+                            ticks: {color: TINTA_2, precision: 0, font: {family: fuente}, callback: formato},
+                            title: {display: true, text: 'Unidades', color: TINTA_2, font: {family: fuente}}
+                        }
+                    }
+                },
+                plugins: [etiquetaMesActual]
+            });
+        })();
+    </script>
 </body>
 </html>

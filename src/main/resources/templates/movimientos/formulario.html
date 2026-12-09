@@ -15,36 +15,62 @@
                         </h5>
                     </div>
                     <div class="card-body">
+                        <!-- Error de negocio (p. ej. stock insuficiente) -->
+                        <div th:if="${error}" class="alert alert-danger" role="alert">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            <span th:text="${error}"></span>
+                        </div>
+
                         <form th:action="@{/movimientos/guardar}" th:object="${movimiento}" method="post">
 
                             <div class="row">
                                 <div class="col-md-7 mb-3">
                                     <label for="producto" class="form-label">Producto <span class="text-danger">*</span></label>
-                                    <select class="form-select" id="producto" th:field="*{producto.id}" required>
+                                    <select class="form-select" id="producto" th:field="*{producto.id}"
+                                            th:classappend="${#fields.hasErrors('producto')} ? 'is-invalid'" required>
                                         <option value="">-- Seleccionar producto --</option>
-                                        <option th:each="prod : ${productos}" th:value="${prod.id}" 
+                                        <option th:each="prod : ${productos}" th:value="${prod.id}"
                                                 th:text="${prod.nombre + ' (Stock: ' + prod.stock + ')'}"></option>
                                     </select>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('producto')}" th:errors="*{producto}"></div>
                                 </div>
                                 <div class="col-md-5 mb-3">
                                     <label for="tipo" class="form-label">Tipo <span class="text-danger">*</span></label>
-                                    <select class="form-select" id="tipo" th:field="*{tipo}" required>
+                                    <select class="form-select" id="tipo" th:field="*{tipo}"
+                                            th:errorclass="is-invalid" required>
                                         <option value="">-- Seleccionar tipo --</option>
                                         <option th:each="t : ${tipos}" th:value="${t}" th:text="${t}"></option>
                                     </select>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('tipo')}" th:errors="*{tipo}"></div>
+                                </div>
+                            </div>
+
+                            <!-- Solo para ENTRADAS: de quién viene la mercadería (opcional) -->
+                            <div class="mb-3" id="campoProveedor">
+                                <label for="proveedor" class="form-label">Proveedor <span class="text-muted small">(opcional, solo entradas)</span></label>
+                                <select class="form-select" id="proveedor" th:field="*{proveedor.id}">
+                                    <option value="">-- Sin proveedor --</option>
+                                    <option th:each="prov : ${proveedores}" th:value="${prov.id}"
+                                            th:text="${prov.razonSocial + ' (RUC ' + prov.ruc + ')'}"></option>
+                                </select>
+                                <div class="form-text" th:if="${proveedores.isEmpty()}">
+                                    No hay proveedores registrados.<a th:if="${esAdmin}" th:href="@{/proveedores/nuevo}" class="ms-1">Registrar uno</a>
                                 </div>
                             </div>
 
                             <div class="mb-3">
                                 <label for="cantidad" class="form-label">Cantidad <span class="text-danger">*</span></label>
-                                <input type="number" class="form-control" id="cantidad" th:field="*{cantidad}" 
-                                       min="1" placeholder="Ingrese la cantidad" required>
+                                <input type="number" class="form-control" id="cantidad" th:field="*{cantidad}"
+                                       th:errorclass="is-invalid" min="1" placeholder="Ingrese la cantidad" required>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('cantidad')}" th:errors="*{cantidad}"></div>
                             </div>
 
                             <div class="mb-4">
                                 <label for="observacion" class="form-label">Observación</label>
-                                <textarea class="form-control" id="observacion" th:field="*{observacion}" 
+                                <textarea class="form-control" id="observacion" th:field="*{observacion}"
+                                          th:errorclass="is-invalid" maxlength="500"
                                           rows="3" placeholder="Nota adicional sobre el movimiento..."></textarea>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('observacion')}" th:errors="*{observacion}"></div>
                             </div>
 
                             <div class="d-flex justify-content-between">
@@ -64,5 +90,17 @@
 
     <footer th:replace="~{fragments/layout :: footer}"></footer>
     <div th:replace="~{fragments/layout :: scripts}"></div>
+    <script>
+        // Muestra el campo "Proveedor" solo cuando el movimiento es una ENTRADA
+        document.addEventListener('DOMContentLoaded', function () {
+            var tipo = document.getElementById('tipo');
+            var campoProveedor = document.getElementById('campoProveedor');
+            function actualizar() {
+                campoProveedor.style.display = tipo.value === 'ENTRADA' ? '' : 'none';
+            }
+            tipo.addEventListener('change', actualizar);
+            actualizar();
+        });
+    </script>
 </body>
 </html>

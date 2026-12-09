@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Kardex - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <div class="page-header">
+            <h2><i class="bi bi-journal-text me-2" style="color: var(--color-danger);"></i>Kardex por producto</h2>
+        </div>
+
+        <!-- Selección de producto y período -->
+        <div class="card filtros-card mb-3">
+            <div class="card-body">
+                <form th:action="@{/kardex}" method="get" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label for="productoId" class="form-label small mb-1">Producto <span class="text-danger">*</span></label>
+                        <select id="productoId" name="productoId" class="form-select" required>
+                            <option value="">-- Seleccionar producto --</option>
+                            <option th:each="p : ${productos}" th:value="${p.id}"
+                                    th:text="${p.nombre + ' (Stock: ' + p.stock + ')'}"
+                                    th:selected="${p.id == productoId}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="desde" class="form-label small mb-1">Desde</label>
+                        <input type="date" id="desde" name="desde" class="form-control" th:value="${desde}">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="hasta" class="form-label small mb-1">Hasta</label>
+                        <input type="date" id="hasta" name="hasta" class="form-control" th:value="${hasta}">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-journal-text me-1"></i> Ver kardex
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Sin producto seleccionado -->
+        <div th:if="${kardex == null}" class="card">
+            <div class="card-body empty-state">
+                <i class="bi bi-journal-text"></i>
+                <p>Seleccione un producto para ver su historial de entradas, salidas y saldo.</p>
+            </div>
+        </div>
+
+        <th:block th:if="${kardex != null}" th:with="k=${kardex}">
+            <!-- Datos del producto -->
+            <div class="card mb-3">
+                <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div>
+                        <h4 class="mb-1 fw-bold" th:text="${k.producto.nombre}"></h4>
+                        <span class="badge bg-light text-dark border me-2" th:text="${k.nombreCategoria}"></span>
+                        <span class="text-muted small">
+                            Stock actual: <strong th:text="${k.producto.stock}"></strong> u. ·
+                            Stock mínimo: <strong th:text="${k.producto.stockMinimo}"></strong> u.
+                        </span>
+                        <span th:if="${k.producto.stockBajo}" class="badge badge-stock-bajo ms-2">
+                            <i class="bi bi-exclamation-triangle me-1"></i>Stock crítico
+                        </span>
+                        <div class="small text-muted mt-1">
+                            Período:
+                            <span th:if="${k.desde == null and k.hasta == null}">todo el historial</span>
+                            <span th:unless="${k.desde == null and k.hasta == null}"
+                                  th:text="${(k.desde == null ? 'inicio' : #temporals.format(k.desde, 'dd/MM/yyyy'))
+                                            + ' al ' + (k.hasta == null ? 'hoy' : #temporals.format(k.hasta, 'dd/MM/yyyy'))}"></span>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a th:href="@{/movimientos/nuevo(productoId=${k.producto.id})}" class="btn btn-outline-primary">
+                            <i class="bi bi-plus-lg me-1"></i> Registrar movimiento
+                        </a>
+                        <a th:href="@{'/kardex/excel?' + ${filtros}}" class="btn btn-success">
+                            <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resumen -->
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-md-3">
+                    <div class="kpi-card">
+                        <div class="kpi-icon icon-categorias"><i class="bi bi-box-arrow-in-right"></i></div>
+                        <div><div class="kpi-valor" th:text="${k.saldoInicial}"></div><div class="kpi-label">Saldo inicial</div></div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="kpi-card">
+                        <div class="kpi-icon icon-movimientos"><i class="bi bi-arrow-down-circle-fill"></i></div>
+                        <div><div class="kpi-valor text-entrada" th:text="'+' + ${k.totalEntradas}"></div><div class="kpi-label">Entradas</div></div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="kpi-card">
+                        <div class="kpi-icon icon-kardex"><i class="bi bi-arrow-up-circle-fill"></i></div>
+                        <div><div class="kpi-valor text-salida" th:text="'−' + ${k.totalSalidas}"></div><div class="kpi-label">Salidas</div></div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="kpi-card">
+                        <div class="kpi-icon icon-productos"><i class="bi bi-box-seam-fill"></i></div>
+                        <div><div class="kpi-valor" th:text="${k.saldoFinal}"></div><div class="kpi-label">Saldo final</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div th:if="${k.saldoApertura != 0}" class="alert alert-info small">
+                <i class="bi bi-info-circle me-2"></i>
+                Este producto tenía <strong th:text="${k.saldoApertura}"></strong> unidades antes de registrarse sus
+                movimientos; se incluyen en el saldo inicial para que el kardex cuadre con el stock actual.
+            </div>
+
+            <!-- Tarjeta kardex -->
+            <div class="card">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table tabla-kardex">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Fecha</th>
+                                    <th class="text-center">Tipo</th>
+                                    <th>Detalle</th>
+                                    <th class="text-center">Entrada</th>
+                                    <th class="text-center">Salida</th>
+                                    <th class="text-center">Saldo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="kardex-saldo-inicial">
+                                    <td></td>
+                                    <td th:text="${k.desde != null ? #temporals.format(k.desde, 'dd/MM/yyyy') : ''}"></td>
+                                    <td class="text-center">SALDO INICIAL</td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td class="text-center" th:text="${k.saldoInicial}"></td>
+                                </tr>
+                                <tr th:each="f, iterStat : ${k.filas}">
+                                    <td th:text="${iterStat.count}"></td>
+                                    <td class="text-nowrap" th:text="${#temporals.format(f.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                                    <td class="text-center">
+                                        <span th:if="${f.tipo.name() == 'ENTRADA'}" class="badge badge-entrada">ENTRADA</span>
+                                        <span th:if="${f.tipo.name() == 'SALIDA'}" class="badge badge-salida">SALIDA</span>
+                                    </td>
+                                    <td th:text="${f.detalle ?: '—'}" th:classappend="${f.detalle == null ? 'text-muted' : ''}"></td>
+                                    <td class="text-center text-entrada" th:text="${f.entrada}"></td>
+                                    <td class="text-center text-salida" th:text="${f.salida}"></td>
+                                    <td class="text-center fw-bold" th:text="${f.saldo}"></td>
+                                </tr>
+                                <tr th:if="${k.filas.isEmpty()}">
+                                    <td colspan="7" class="text-center text-muted py-4">
+                                        No hay movimientos en el período seleccionado.
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="kardex-totales">
+                                    <td colspan="4" class="text-end">TOTALES</td>
+                                    <td class="text-center text-entrada" th:text="${k.totalEntradas}"></td>
+                                    <td class="text-center text-salida" th:text="${k.totalSalidas}"></td>
+                                    <td class="text-center" th:text="${k.saldoFinal}"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </th:block>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>
