@@ -18,6 +18,8 @@ La zona horaria de la conexión y el validador de RUC siguen el contexto de oper
 - **Alertas opcionales.** Correo cuando una salida deja un producto en su stock mínimo o por debajo. Se envía después de confirmar la transacción; si el correo falla, el movimiento se conserva y el error queda en el log.
 - **API REST.** JSON con DTOs, paginación (máximo 100 por página) y errores en Problem Details (RFC 9457).
 
+- **Servidor MCP (opcional).** Una IA como Claude consulta el inventario en lenguaje natural, con OAuth 2.1 y sin poder modificar nada. Ver [Servidor MCP](#servidor-mcp).
+
 ## Stack
 
 | Pieza | Tecnología |
@@ -27,6 +29,7 @@ La zona horaria de la conexión y el validador de RUC siguen el contexto de oper
 | Vistas | Thymeleaf, Bootstrap 5.3, Bootstrap Icons, Chart.js 4.4 |
 | Seguridad | Spring Security |
 | API | springdoc-openapi 3.1.1 (Swagger UI) |
+| IA | Spring AI 2.1.1 (servidor MCP) y Spring Authorization Server (OAuth 2.1) |
 | Persistencia | Hibernate, MySQL 8 (`inventario_db`) |
 | Migraciones | Flyway (`src/main/resources/db/migration`) |
 | Pruebas | JUnit 5, H2 en modo MySQL |
@@ -45,6 +48,7 @@ Paquete base `com.kardextock`. Clase principal `KardexTockApplication`.
 | :--- | :--- |
 | `controller` | Pantallas MVC: inicio, login, categorías, productos, proveedores, movimientos, kárdex e importación |
 | `api` / `api.dto` | API REST bajo `/api/**` y DTOs de solicitud y respuesta |
+| `mcp` | Servidor MCP: herramientas de consulta y su acceso por OAuth |
 | `service` | Reglas de negocio transaccionales |
 | `model` / `repository` | Entidades JPA y Spring Data |
 | `config` | Seguridad, OpenAPI, auditoría Envers y usuarios iniciales |
@@ -52,7 +56,7 @@ Paquete base `com.kardextock`. Clase principal `KardexTockApplication`.
 | `exception` | `NegocioException`, `RecursoNoEncontradoException` |
 | `dto` | Proyecciones de la web (kárdex, tablero, importación) |
 
-Dos cadenas de Spring Security:
+Dos cadenas de Spring Security (y dos más, para OAuth y `/mcp`, si se habilita el servidor MCP):
 
 1. **`/api/**`** (`@Order(1)`). HTTP Basic, sesión `STATELESS`, CSRF desactivado. Sin credenciales responde 401.
 2. **Web** (`@Order(2)`). Login por formulario. Públicas: `/login`, `/css/**`, `/favicon.ico`, `/error`.
@@ -73,7 +77,7 @@ La primera vez que la tabla `usuarios` está vacía, `UsuariosIniciales` crea `a
 ```
 src/main/java/com/kardextock/     código
 src/main/resources/templates/     pantallas Thymeleaf
-src/main/resources/db/migration/  V1 a V4
+src/main/resources/db/migration/  V1 a V5
 src/main/resources/application.properties
 src/main/resources/application-prod.properties
 src/test/java/                    pruebas (H2, sin MySQL)
@@ -110,6 +114,9 @@ cp .env.example .env
 | `ADMIN_PASSWORD` | no | Clave inicial de `admin`. Si falta, se genera y se loguea una vez |
 | `OPERADOR_PASSWORD` | no | Igual para `operador` |
 | `EMPRESA_RAZON_SOCIAL`, `EMPRESA_RUC`, `EMPRESA_DIRECCION` | no | Encabezado de los Excel. Sin ellas, los formatos SUNAT salen con "NO CONFIGURADO" |
+| `MCP_HABILITADO` | no | `true` publica el servidor MCP en `/mcp`. Por defecto `false` |
+| `MCP_CLIENTE_SECRETO` | si se habilita MCP | Secreto que la IA presenta al conectarse; 32 caracteres o más. Sin él la app no arranca |
+| `MCP_REDIRECCIONES` | no | Direcciones de retorno permitidas, separadas por coma. Por defecto, las apps de Claude y `http://localhost:8765/callback` |
 | `ALERTAS_CORREO` | no | `true` activa el correo de stock crítico. Por defecto `false` |
 | `ALERTAS_DESTINATARIOS` | si hay alertas | Correos separados por coma |
 | `ALERTAS_REMITENTE` | no | Remitente. Si falta, el servidor usa la cuenta SMTP |
@@ -179,13 +186,13 @@ java -jar target/kardextock.jar
 
 ## Pruebas
 
-`src/test/resources/application.properties` sustituye la conexión por H2 en memoria (`MODE=MySQL`), desactiva Flyway (salvo en las pruebas de migraciones, que aplican `V1` a `V4`, también sobre datos antiguos, y validan el esquema con el perfil `prod`) y define claves solo de prueba. No hace falta MySQL ni `.env`.
+`src/test/resources/application.properties` sustituye la conexión por H2 en memoria (`MODE=MySQL`), desactiva Flyway (salvo en las pruebas de migraciones, que aplican `V1` a `V5`, también sobre datos antiguos, y validan el esquema con el perfil `prod`) y define claves solo de prueba. No hace falta MySQL ni `.env`.
 
 ```bash
 ./mvnw test
 ```
 
-La suite cubre el arranque del contexto, el kárdex, el costo promedio, las ventas simultáneas, las anulaciones, el conteo físico, los formatos SUNAT, el validador de RUC, los usuarios iniciales, el notificador de stock, la capa web (`@WebMvcTest`), la API, la auditoría, la seguridad, la tendencia mensual, los logs, la importación (incluida una subida multipart con CSRF sobre Tomcat) y las migraciones.
+La suite cubre el arranque del contexto, el kárdex, el costo promedio, las ventas simultáneas, las anulaciones, el conteo físico, los formatos SUNAT, el validador de RUC, los usuarios iniciales, el notificador de stock, la capa web (`@WebMvcTest`), la API, la auditoría, la seguridad, la tendencia mensual, los logs, la importación (incluida una subida multipart con CSRF sobre Tomcat), el servidor MCP (conexión OAuth completa) y las migraciones.
 
 CI (`.github/workflows/ci.yml`) ejecuta `./mvnw test` con Temurin 21 en cada pull request y en cada push a `main`. Si fallan, adjunta `target/surefire-reports/` y `target/logs/`.
 
@@ -250,6 +257,43 @@ curl -u admin:tu_clave -H 'Content-Type: application/json' \
   http://localhost:8080/api/movimientos
 ```
 
+## Servidor MCP
+
+[MCP](https://modelcontextprotocol.io) es el protocolo con el que una IA usa herramientas externas. Con el servidor habilitado se puede preguntar, por ejemplo, "¿qué productos debo reponer?" o "¿qué salió de azúcar en noviembre?", y la IA responde con los datos reales.
+
+| Herramienta | Qué devuelve |
+| :--- | :--- |
+| `resumen_inventario` | Indicadores generales y productos en stock crítico |
+| `buscar_productos` | Productos por texto, categoría o stock crítico |
+| `kardex_producto` | Kárdex de un producto, en unidades y valorizado (los 200 movimientos más recientes) |
+| `listar_movimientos` | Entradas y salidas por producto, tipo y fechas |
+| `tendencia_mensual` | Unidades que entraron y salieron por mes |
+| `listar_categorias`, `listar_proveedores` | Catálogo |
+
+**Seguridad**
+
+- Solo lectura: no hay herramientas que registren o cambien datos, y todas corren en transacciones de solo lectura.
+- OAuth 2.1 con PKCE. Cada persona entra con su usuario de KardexTock y acepta el permiso; la IA nunca ve la contraseña.
+- El token dura una hora (renovable por 30 días), solo sirve para `/mcp` y deja de funcionar si se desactiva al usuario.
+- Un único cliente con secreto y direcciones de retorno fijas; no hay registro abierto de clientes.
+
+**Habilitarlo:** define `MCP_HABILITADO=true` y `MCP_CLIENTE_SECRETO` (`openssl rand -hex 32`) y reinicia.
+
+**Conectar Claude** (web, escritorio o móvil; también en el plan gratuito, que admite un conector personalizado). Necesita una dirección HTTPS pública:
+
+1. En <https://claude.ai/customize/connectors>, **Add custom connector**.
+2. URL: `https://tu-dominio/mcp`. En las opciones de OAuth, Client ID `kardextock-mcp` y, como Client Secret, el valor de `MCP_CLIENTE_SECRETO`.
+3. **Connect**, inicia sesión en KardexTock y pulsa **Permitir**.
+
+**Conectar Claude Code** (sirve también con la app en local; pide el secreto al ejecutarlo):
+
+```bash
+claude mcp add --transport http --client-id kardextock-mcp --client-secret --callback-port 8765 \
+  kardextock http://localhost:8080/mcp
+```
+
+Después, `/mcp` dentro de Claude Code para iniciar sesión.
+
 ## Logs
 
 Con `logging.file.path=logs` (en pruebas, `target/logs`):
@@ -263,4 +307,4 @@ El SQL de Hibernate no se imprime en consola (`spring.jpa.show-sql=false`). Para
 
 ## Base de datos
 
-`V1__esquema_inicial.sql` crea `categorias`, `proveedores`, `productos`, `movimientos`, `usuarios`, `revisiones` y `productos_aud`. `V2` agrega código, unidad de medida, tipo de operación y documento; `V3`, los costos; `V4`, las anulaciones y las tablas `conteos` y `conteo_detalles`. Un proveedor tiene RUC único. Un producto pertenece a una categoría. Un movimiento apunta a un producto y, si aplica, a un proveedor, y guarda quién lo registró.
+`V1__esquema_inicial.sql` crea `categorias`, `proveedores`, `productos`, `movimientos`, `usuarios`, `revisiones` y `productos_aud`. `V2` agrega código, unidad de medida, tipo de operación y documento; `V3`, los costos; `V4`, las anulaciones y las tablas `conteos` y `conteo_detalles`; `V5`, la tabla de autorizaciones OAuth del servidor MCP. Un proveedor tiene RUC único. Un producto pertenece a una categoría. Un movimiento apunta a un producto y, si aplica, a un proveedor, y guarda quién lo registró.

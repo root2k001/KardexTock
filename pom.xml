@@ -18,7 +18,19 @@
 		<poi.version>5.4.1</poi.version>
 		<!-- springdoc 3.1.x está hecho para Spring Boot 4.1 -->
 		<springdoc.version>3.1.1</springdoc.version>
+		<spring-ai.version>2.1.1</spring-ai.version>
 	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.ai</groupId>
+				<artifactId>spring-ai-bom</artifactId>
+				<version>${spring-ai.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -57,6 +69,25 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
+		<!-- Servidor MCP: una IA como Claude consulta el inventario (/mcp, solo lectura, opcional) -->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+		</dependency>
+		<!-- OAuth 2.1 para el servidor MCP: emite los tokens y los comprueba -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-authorization-server</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<!-- spring-security-oauth2-authorization-server la excluye y, sin ella, el jar no arranca -->
+		<dependency>
+			<groupId>commons-logging</groupId>
+			<artifactId>commons-logging</artifactId>
 		</dependency>
 		<!-- Correo de alerta cuando un producto llega a su stock mínimo (opcional) -->
 		<dependency>
