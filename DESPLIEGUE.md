@@ -94,7 +94,7 @@ Cada `git push` a `despliegue-render` vuelve a desplegar en Render. Cuando quier
 
    `SPRING_PROFILES_ACTIVE=prod` y `ALERTAS_CORREO=false` ya vienen en el archivo.
 
-4. Pulsa **Apply / Deploy Blueprint**. La primera compilación tarda unos 5 a 10 minutos (descarga Maven y las dependencias). Puedes seguirla en la pestaña **Logs**. Cuando veas `Started DemoApplication` y `Se creó el usuario inicial "admin"`, ya está.
+4. Pulsa **Apply / Deploy Blueprint**. La primera compilación tarda unos 5 a 10 minutos (descarga Maven y las dependencias). Puedes seguirla en la pestaña **Logs**. Cuando veas `Started KardexTockApplication` y `Se creó el usuario inicial "admin"`, ya está.
 5. La dirección pública aparece arriba del servicio, por ejemplo `https://kardextock.onrender.com`. Entra a `/login` con `admin` y la contraseña que pusiste en `ADMIN_PASSWORD`.
    - La API sigue en `/api/...` con HTTP Basic y Swagger en `/swagger-ui.html`.
 
@@ -138,9 +138,17 @@ mysql -h HOST -P 4000 -u USUARIO_TIDB -p --ssl-mode=VERIFY_IDENTITY inventario_d
 
 Al arrancar, Flyway agrega las columnas y tablas nuevas sin borrar nada. Aun así, saca antes una copia:
 
+1. Descarga el certificado raíz [ISRG Root X1](https://letsencrypt.org/certs/isrgrootx1.pem), que firma el de TiDB Cloud.
+2. Ejecuta la copia. No registres nada en la página mientras tanto, porque las tablas no se bloquean:
+
 ```bash
-mysqldump -h HOST -P 4000 -u USUARIO_TIDB -p --ssl-mode=VERIFY_IDENTITY --single-transaction inventario_db > copia.sql
+mysqldump -h HOST -P 4000 -u USUARIO_TIDB -p --ssl-mode=VERIFY_IDENTITY --ssl-ca=isrgrootx1.pem --skip-lock-tables --set-gtid-purged=OFF --column-statistics=0 --no-tablespaces --result-file=copia.sql inventario_db
 ```
+
+3. Comprueba que la última línea de `copia.sql` diga `Dump completed`. Si no aparece, la copia quedó incompleta.
+
+No uses `--single-transaction`: con TiDB falla con `SAVEPOINT sp does not exist`. En Windows, `mysqldump.exe` viene con
+MySQL Workbench; escribe el comando en una sola línea y pon entre comillas las rutas con espacios.
 
 Los productos que ya tenían stock quedan sin costo, porque no se puede deducir del precio de venta. Entra como ADMIN
 a **Productos > Ingresar costos** para empezar a valorizar su kardex.

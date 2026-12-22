@@ -35,5 +35,9 @@ build/
 ### Credenciales locales ###
 .env
 
+### Notas internas de agentes (no forman parte del proyecto) ###
+.agents/
+.claude/
+
 ### Logs de la aplicación ###
 logs/

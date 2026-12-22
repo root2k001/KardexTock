@@ -7,3 +7,7 @@ logs/
 *.iml
 .env
 .env.*
+.github/
+.agents/
+.claude/
+*.md
