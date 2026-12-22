@@ -11,6 +11,7 @@ import com.example.demo.repository.CategoriaRepository;
 import com.example.demo.repository.MovimientoRepository;
 import com.example.demo.repository.ProductoRepository;
 import com.example.demo.repository.ProveedorRepository;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -406,15 +407,34 @@ class KardexTockIntegracionTest {
         assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", r.getResponse().getContentType());
         assertTrue(r.getResponse().getHeader("Content-Disposition").contains("kardex-cafe-altomayo-"));
 
-        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(r.getResponse().getContentAsByteArray()))) {
+        try (XSSFWorkbook libro = libro(r)) {
             Sheet hoja = libro.getSheet("Kardex");
-            assertEquals("KARDEX DE PRODUCTO", hoja.getRow(0).getCell(0).getStringCellValue());
-            assertEquals("Café Altomayo", hoja.getRow(3).getCell(2).getStringCellValue());
-            Row totales = hoja.getRow(hoja.getLastRowNum());
-            assertEquals("TOTALES", totales.getCell(2).getStringCellValue());
-            assertEquals(20, (int) totales.getCell(4).getNumericCellValue());
-            assertEquals(6, (int) totales.getCell(5).getNumericCellValue());
-            assertEquals(14, (int) totales.getCell(6).getNumericCellValue());
+            assertEquals("KardexTock", hoja.getRow(0).getCell(0).getStringCellValue(), "sin empresa configurada");
+            assertEquals("Café Altomayo", filaCon(hoja, "Producto:").getCell(2).getStringCellValue());
+            Row salida = hoja.getRow(filaCon(hoja, "SALDO INICIAL").getRowNum() + 2);
+            assertEquals("SALIDA", salida.getCell(2).getStringCellValue());
+            assertEquals("admin", salida.getCell(4).getStringCellValue());
+            assertEquals(CellType.FORMULA, salida.getCell(7).getCellType(), "el saldo se puede revisar en Excel");
+            assertEquals(14, (int) salida.getCell(7).getNumericCellValue());
+            Row totales = filaCon(hoja, "TOTALES Y SALDO FINAL");
+            assertEquals(20, (int) totales.getCell(5).getNumericCellValue());
+            assertEquals(6, (int) totales.getCell(6).getNumericCellValue());
+            assertEquals(14, (int) totales.getCell(7).getNumericCellValue());
+            assertTrue(hoja.getFooter().getRight().contains("&P"), "páginas numeradas");
+        }
+    }
+
+    @Test
+    void elExcelDelKardexSinMovimientosConservaElSaldo() throws Exception {
+        Long p = crearProducto("Fideos", crearCategoria("Abarrotes"), 9, 1);
+        MvcResult r = mvc.perform(get("/kardex/excel").param("productoId", p.toString())
+                .param("desde", LocalDate.now().plusDays(1).toString())).andReturn();
+        try (XSSFWorkbook libro = libro(r)) {
+            Sheet hoja = libro.getSheet("Kardex");
+            assertNotNull(filaCon(hoja, "Sin movimientos en el período"));
+            Row totales = filaCon(hoja, "TOTALES Y SALDO FINAL");
+            assertEquals(0, (int) totales.getCell(5).getNumericCellValue());
+            assertEquals(9, (int) totales.getCell(7).getNumericCellValue());
         }
     }
 
@@ -427,13 +447,61 @@ class KardexTockIntegracionTest {
 
         MvcResult r = mvc.perform(get("/movimientos/excel").param("tipo", "ENTRADA")).andReturn();
         assertEquals(200, r.getResponse().getStatus());
-        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(r.getResponse().getContentAsByteArray()))) {
+        try (XSSFWorkbook libro = libro(r)) {
             Sheet hoja = libro.getSheet("Movimientos");
-            assertTrue(hoja.getRow(3).getCell(2).getStringCellValue().contains("Tipo: ENTRADA"));
-            assertEquals("2", hoja.getRow(4).getCell(2).getStringCellValue(), "2 entradas");
-            int filasDeDatos = hoja.getLastRowNum() - 7; // la fila 7 es el encabezado
-            assertEquals(2, filasDeDatos);
+            assertTrue(filaCon(hoja, "Filtros:").getCell(2).getStringCellValue().contains("Tipo: ENTRADA"));
+            assertEquals("2", filaCon(hoja, "Registros:").getCell(2).getStringCellValue());
+            Row totales = filaCon(hoja, "TOTALES");
+            assertEquals(2, totales.getRowNum() - filaCon(hoja, "N°").getRowNum() - 1, "filas de datos");
+            assertEquals(15, (int) totales.getCell(5).getNumericCellValue());
+            assertEquals(0, (int) totales.getCell(6).getNumericCellValue());
         }
+    }
+
+    @Test
+    void exportaInventarioConLosFiltrosDeLaLista() throws Exception {
+        Long c = crearCategoria("Abarrotes");
+        crearProducto("Arroz", c, 10, 1);
+        crearProducto("Avena", c, 2, 5);
+        crearProducto("Atún", c, 0, 5);
+        crearProducto("Gaseosa", crearCategoria("Bebidas"), 50, 5);
+
+        MvcResult r = mvc.perform(get("/productos/excel").param("categoriaId", c.toString())).andReturn();
+        assertEquals(200, r.getResponse().getStatus());
+        assertTrue(r.getResponse().getHeader("Content-Disposition").contains("inventario-"));
+        try (XSSFWorkbook libro = libro(r)) {
+            Sheet hoja = libro.getSheet("Inventario");
+            assertEquals("Categoría: Abarrotes", filaCon(hoja, "Filtros:").getCell(2).getStringCellValue());
+            int primera = filaCon(hoja, "N°").getRowNum() + 1;
+            assertEquals("Arroz:Normal, Atún:Agotado, Avena:Crítico", java.util.stream.IntStream.range(primera, primera + 3)
+                    .mapToObj(hoja::getRow)
+                    .map(f -> f.getCell(1).getStringCellValue() + ":" + f.getCell(5).getStringCellValue())
+                    .sorted().collect(java.util.stream.Collectors.joining(", ")));
+            Row totales = filaCon(hoja, "TOTALES");
+            assertEquals(primera + 3, totales.getRowNum(), "no incluye la categoría Bebidas");
+            assertEquals(12, (int) totales.getCell(3).getNumericCellValue());
+            assertEquals(120.0, totales.getCell(7).getNumericCellValue(), 0.001);
+        }
+
+        MvcResult vacio = mvc.perform(get("/productos/excel").param("texto", "no existe")).andReturn();
+        try (XSSFWorkbook libro = libro(vacio)) {
+            assertNotNull(filaCon(libro.getSheet("Inventario"), "No hay productos con estos filtros"));
+        }
+    }
+
+    private static XSSFWorkbook libro(MvcResult r) throws Exception {
+        return new XSSFWorkbook(new ByteArrayInputStream(r.getResponse().getContentAsByteArray()));
+    }
+
+    /** Primera fila cuya primera celda es ese texto. */
+    private static Row filaCon(Sheet hoja, String texto) {
+        for (Row fila : hoja) {
+            if (fila.getCell(0) != null && fila.getCell(0).getCellType() == CellType.STRING
+                    && fila.getCell(0).getStringCellValue().equals(texto)) {
+                return fila;
+            }
+        }
+        throw new AssertionError("No hay una fila que empiece con \"" + texto + "\"");
     }
 
     // =========================================================== dashboard/UI

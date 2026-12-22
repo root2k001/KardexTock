@@ -6,6 +6,7 @@ import com.example.demo.model.Producto;
 import com.example.demo.service.AuditoriaService;
 import com.example.demo.service.CategoriaService;
 import com.example.demo.service.ProductoService;
+import com.example.demo.service.ReporteExcelService;
 import com.example.demo.config.SeguridadConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -47,6 +48,9 @@ class ProductoControllerTest {
 
     @MockitoBean
     AuditoriaService auditoriaService;
+
+    @MockitoBean
+    ReporteExcelService reporteExcelService;
 
     private static Producto producto(long id, String nombre) {
         Producto p = new Producto(nombre, null, 2.5, 10, new Categoria("Abarrotes", null));

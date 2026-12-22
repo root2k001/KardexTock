@@ -5,17 +5,22 @@ import com.example.demo.model.Producto;
 import com.example.demo.service.AuditoriaService;
 import com.example.demo.service.CategoriaService;
 import com.example.demo.service.ProductoService;
+import com.example.demo.service.ReporteExcelService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 @Controller
 @RequestMapping("/productos")
@@ -29,6 +34,9 @@ public class ProductoController {
 
     @Autowired
     private AuditoriaService auditoriaService;
+
+    @Autowired
+    private ReporteExcelService reporteExcelService;
 
     private static final int TAMANO_PAGINA = 10;
 
@@ -57,6 +65,16 @@ public class ProductoController {
         model.addAttribute("hayFiltros", texto != null || categoriaId != null || stockCritico);
         model.addAttribute("filtros", UrlUtil.filtrosActuales());
         return "productos/lista";
+    }
+
+    /** Descarga en Excel el inventario de los productos que cumplen los mismos filtros de la lista. */
+    @GetMapping("/excel")
+    public ResponseEntity<byte[]> exportarExcel(@RequestParam(required = false) String texto,
+                                                @RequestParam(required = false) Long categoriaId,
+                                                @RequestParam(defaultValue = "false") boolean stockCritico) {
+        byte[] excel = reporteExcelService.generarInventario(texto, categoriaId, stockCritico);
+        String nombre = "inventario-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".xlsx";
+        return DescargaExcel.respuesta(excel, nombre);
     }
 
     @GetMapping("/nuevo")

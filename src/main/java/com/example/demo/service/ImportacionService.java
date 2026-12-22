@@ -10,14 +10,11 @@ import com.example.demo.model.Proveedor;
 import com.example.demo.repository.CategoriaRepository;
 import com.example.demo.repository.ProductoRepository;
 import com.example.demo.repository.ProveedorRepository;
+import com.example.demo.service.excel.EstilosExcel;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
-import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.FillPatternType;
-import org.apache.poi.ss.usermodel.Font;
-import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -348,13 +345,7 @@ public class ImportacionService {
     }
 
     private static void encabezado(XSSFWorkbook libro, Sheet hoja, List<String> columnas) {
-        Font negrita = libro.createFont();
-        negrita.setBold(true);
-        CellStyle estilo = libro.createCellStyle();
-        estilo.setFont(negrita);
-        estilo.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
-        estilo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        estilo.setBorderBottom(BorderStyle.THIN);
+        CellStyle estilo = new EstilosExcel(libro).encabezado;
 
         Row fila = hoja.createRow(0);
         for (int c = 0; c < columnas.size(); c++) {

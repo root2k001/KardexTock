@@ -13,15 +13,17 @@ public class FilaKardex {
     private final Integer entrada;
     private final Integer salida;
     private final int saldo;
+    private final String registradoPor;
 
     public FilaKardex(LocalDateTime fecha, TipoMovimiento tipo, String detalle,
-                      Integer entrada, Integer salida, int saldo) {
+                      Integer entrada, Integer salida, int saldo, String registradoPor) {
         this.fecha = fecha;
         this.tipo = tipo;
         this.detalle = detalle;
         this.entrada = entrada;
         this.salida = salida;
         this.saldo = saldo;
+        this.registradoPor = registradoPor;
     }
 
     public LocalDateTime getFecha() {
@@ -49,5 +51,10 @@ public class FilaKardex {
 
     public int getSaldo() {
         return saldo;
+    }
+
+    /** Usuario que registró el movimiento; null en los movimientos antiguos. */
+    public String getRegistradoPor() {
+        return registradoPor;
     }
 }

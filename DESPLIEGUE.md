@@ -90,6 +90,7 @@ Cada `git push` a `despliegue-render` vuelve a desplegar en Render. Cuando quier
    | `DB_PASSWORD` | La contraseña generada en TiDB |
    | `ADMIN_PASSWORD` | Contraseña que quieras para el usuario `admin` |
    | `OPERADOR_PASSWORD` | Contraseña que quieras para el usuario `operador` |
+   | `EMPRESA_RAZON_SOCIAL`, `EMPRESA_RUC`, `EMPRESA_DIRECCION` | Opcionales: encabezan los reportes en Excel |
 
    `SPRING_PROFILES_ACTIVE=prod` y `ALERTAS_CORREO=false` ya vienen en el archivo.
 

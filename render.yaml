@@ -23,5 +23,11 @@ services:
         sync: false
       - key: OPERADOR_PASSWORD
         sync: false
+      - key: EMPRESA_RAZON_SOCIAL
+        sync: false
+      - key: EMPRESA_RUC
+        sync: false
+      - key: EMPRESA_DIRECCION
+        sync: false
       - key: ALERTAS_CORREO
         value: "false"

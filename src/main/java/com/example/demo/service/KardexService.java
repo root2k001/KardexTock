@@ -73,7 +73,7 @@ public class KardexService {
             filas.add(new FilaKardex(m.getFecha(), m.getTipo(), detalle(m),
                     esEntrada ? m.getCantidad() : null,
                     esEntrada ? null : m.getCantidad(),
-                    saldo));
+                    saldo, m.getRegistradoPor()));
         }
 
         return new Kardex(producto, producto.getCategoria().getNombre(), desde, hasta,

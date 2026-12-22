@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +48,16 @@ public class ProductoService {
      * texto (contenido en el nombre), categoría y "solo stock crítico".
      */
     public Page<Producto> buscar(String texto, Long categoriaId, boolean soloStockCritico, Pageable pageable) {
-        Specification<Producto> filtros = (root, query, cb) -> {
+        return productoRepository.findAll(filtros(texto, categoriaId, soloStockCritico), pageable);
+    }
+
+    /** Todos los productos que cumplen los filtros, ordenados por nombre (para exportar). */
+    public List<Producto> buscarTodos(String texto, Long categoriaId, boolean soloStockCritico) {
+        return productoRepository.findAll(filtros(texto, categoriaId, soloStockCritico), Sort.by("nombre"));
+    }
+
+    private static Specification<Producto> filtros(String texto, Long categoriaId, boolean soloStockCritico) {
+        return (root, query, cb) -> {
             List<Predicate> condiciones = new ArrayList<>();
             if (texto != null && !texto.isBlank()) {
                 condiciones.add(cb.like(cb.lower(root.get("nombre")), "%" + texto.trim().toLowerCase() + "%"));
@@ -60,7 +70,6 @@ public class ProductoService {
             }
             return cb.and(condiciones.toArray(new Predicate[0]));
         };
-        return productoRepository.findAll(filtros, pageable);
     }
 
     public List<Producto> listarStockCritico() {
