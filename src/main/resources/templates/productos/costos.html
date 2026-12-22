@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Costos iniciales - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <!-- Mensajes flash -->
+        <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            <span th:text="${mensaje}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <div class="page-header">
+            <h2><i class="bi bi-cash-coin me-2" style="color: var(--color-success);"></i>Costos iniciales</h2>
+            <a th:href="@{/productos}" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left me-1"></i> Volver a productos
+            </a>
+        </div>
+
+        <div class="card">
+            <div class="card-body empty-state" th:if="${productos.isEmpty()}">
+                <i class="bi bi-check-circle text-success"></i>
+                <p>Todos los productos con stock tienen su costo registrado.</p>
+            </div>
+            <form th:unless="${productos.isEmpty()}" th:action="@{/productos/costos}" method="post">
+                <div class="card-body pb-2">
+                    <p class="mb-0 text-muted small">
+                        Estos productos tienen stock pero no se conoce su costo. Escriba cuánto costó cada unidad (sin IGV);
+                        desde ese momento su kardex queda valorizado. Los movimientos anteriores no cambian.
+                        Puede dejar vacíos los que no conozca.
+                    </p>
+                </div>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Producto</th>
+                                <th class="text-end">Stock</th>
+                                <th class="text-end">Precio de venta</th>
+                                <th class="text-end">Costo unitario (S/)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="p : ${productos}">
+                                <td class="font-monospace small" th:text="${p.codigo}"></td>
+                                <td>
+                                    <strong th:text="${p.nombre}"></strong><br>
+                                    <small class="text-muted" th:text="${p.categoria.nombre}"></small>
+                                </td>
+                                <td class="text-end text-nowrap" th:text="${p.stock + ' ' + p.unidadMedida.abreviatura}"></td>
+                                <td class="text-end" th:text="'S/ ' + ${#numbers.formatDecimal(p.precio, 1, 'COMMA', 2, 'POINT')}"></td>
+                                <td>
+                                    <input type="number" step="any" min="0" class="form-control campo-cantidad text-end"
+                                           th:name="|costo_${p.id}|" th:aria-label="|Costo unitario de ${p.nombre}|">
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-body text-end">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i> Guardar costos</button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

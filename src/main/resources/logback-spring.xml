@@ -11,7 +11,7 @@
 
   La carpeta se cambia con logging.file.path (por defecto "logs") y los niveles
   con logging.level.* en application.properties, p. ej.:
-      logging.level.com.example.demo=DEBUG
+      logging.level.com.kardextock=DEBUG
 -->
 <configuration>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>

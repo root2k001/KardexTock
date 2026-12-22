@@ -1,0 +1,13 @@
+# No se copian a la imagen
+target/
+logs/
+.git/
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+.github/
+.agents/
+.claude/
+*.md

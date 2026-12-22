@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Conteo físico - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <!-- Mensajes flash -->
+        <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            <span th:text="${mensaje}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <th:block th:with="c=${conteo}, verStock=${esAdmin}">
+        <div class="page-header">
+            <h2>
+                <i class="bi bi-clipboard-check me-2" style="color: var(--color-primary);"></i>
+                <span th:text="|Conteo físico N° ${c.id}|"></span>
+            </h2>
+            <div class="d-flex gap-2 flex-wrap">
+                <a th:href="@{/conteos/{id}/excel(id=${c.id})}" class="btn btn-success">
+                    <i class="bi bi-printer me-1"></i> Hoja de conteo (Excel)
+                </a>
+                <a th:href="@{/conteos}" class="btn btn-outline-primary"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body d-flex flex-wrap gap-4 align-items-center">
+                <span class="badge" th:classappend="${c.abierto ? 'text-bg-warning' : (c.estado.name() == 'APROBADO' ? 'text-bg-success' : 'text-bg-secondary')}"
+                                      th:text="${c.estado}"></span>
+                <div><small class="text-muted d-block">Alcance</small><strong th:text="${c.alcance}"></strong></div>
+                <div><small class="text-muted d-block">Abierto</small>
+                    <span th:text="|${#temporals.format(c.fechaApertura, 'dd/MM/yyyy HH:mm')} por ${c.abiertoPor}|"></span></div>
+                <div th:unless="${c.abierto}"><small class="text-muted d-block">Cerrado</small>
+                    <span th:text="|${#temporals.format(c.fechaCierre, 'dd/MM/yyyy HH:mm')} por ${c.cerradoPor}|"></span></div>
+                <div><small class="text-muted d-block">Contados</small>
+                    <strong th:text="|${contados} de ${detalles.size()}|"></strong></div>
+                <div th:if="${verStock}"><small class="text-muted d-block">Con diferencia</small>
+                    <strong th:text="${conDiferencia}"></strong></div>
+            </div>
+        </div>
+
+        <form th:action="@{/conteos/{id}/cantidades(id=${c.id})}" method="post" class="card mb-3" id="formCantidades">
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Producto</th>
+                            <th>Unidad</th>
+                            <th class="text-end" th:if="${verStock}">Stock del sistema</th>
+                            <th class="text-end">Contado</th>
+                            <th class="text-end" th:if="${verStock}">Diferencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="d : ${detalles}">
+                            <td class="font-monospace small" th:text="${d.producto.codigo}"></td>
+                            <td>
+                                <strong th:text="${d.producto.nombre}"></strong>
+                                <span th:if="${c.abierto and d.cantidadContada != null and d.stockCambio}" class="badge text-bg-warning ms-1"
+                                      title="Hubo movimientos de este producto después de abrir el conteo">Volver a contar</span>
+                                <br><small class="text-muted" th:text="${d.producto.categoria.nombre}"></small>
+                            </td>
+                            <td th:text="${d.producto.unidadMedida.nombre}"></td>
+                            <td class="text-end" th:if="${verStock}" th:text="${d.stockSistema}"></td>
+                            <td class="text-end">
+                                <input th:if="${c.abierto}" type="number" min="0" step="1" class="form-control campo-cantidad text-end"
+                                       th:name="|cantidad_${d.id}|" th:value="${d.cantidadContada}"
+                                       th:aria-label="|Cantidad contada de ${d.producto.nombre}|">
+                                <span th:unless="${c.abierto}" th:text="${d.cantidadContada ?: '—'}"></span>
+                            </td>
+                            <td class="text-end fw-semibold" th:if="${verStock}"
+                                th:classappend="${d.diferencia == null || d.diferencia == 0 ? 'text-muted' : (d.diferencia > 0 ? 'text-entrada' : 'text-salida')}"
+                                th:text="${d.diferencia == null ? '—' : (d.diferencia > 0 ? '+' + d.diferencia : d.diferencia)}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-body text-end" th:if="${c.abierto}">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Guardar cantidades</button>
+            </div>
+        </form>
+
+        <!-- Cierre: solo ADMIN -->
+        <div class="card" th:if="${c.abierto and esAdmin}">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <form th:action="@{/conteos/{id}/aprobar(id=${c.id})}" method="post" id="formAprobar"
+                      class="d-flex flex-wrap align-items-center gap-3">
+                    <button type="submit" class="btn btn-success" th:disabled="${contados == 0}">
+                        <i class="bi bi-check2-circle me-1"></i> Aprobar y ajustar stock
+                    </button>
+                    <div class="form-check" th:if="${huboCambios}">
+                        <input class="form-check-input" type="checkbox" name="aceptarCambios" value="true" id="aceptarCambios" required>
+                        <label class="form-check-label small" for="aceptarCambios">
+                            Ya se volvieron a contar los productos con movimientos
+                        </label>
+                    </div>
+                    <small class="text-muted" id="avisoSinGuardar" hidden>Guarde las cantidades antes de aprobar.</small>
+                </form>
+                <form th:action="@{/conteos/{id}/cancelar(id=${c.id})}" method="post"
+                      onsubmit="return confirm('¿Cancelar este conteo? El stock no cambiará.')">
+                    <button type="submit" class="btn btn-outline-danger">Cancelar conteo</button>
+                </form>
+            </div>
+        </div>
+        </th:block>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+    <script th:if="${conteo.abierto}">
+        (function () {
+            var form = document.getElementById('formCantidades');
+            var campos = Array.from(form.querySelectorAll('.campo-cantidad'));
+            var cambio = function (campo) { return campo.value !== campo.defaultValue; };
+
+            // Se envía solo lo que cambió, para no pisar lo que otra persona anotó mientras tanto
+            form.addEventListener('submit', function () {
+                campos.forEach(function (campo) { campo.disabled = !cambio(campo); });
+            });
+            window.addEventListener('pageshow', function () {
+                campos.forEach(function (campo) { campo.disabled = false; });
+            });
+
+            var aprobar = document.getElementById('formAprobar');
+            if (aprobar) {
+                form.addEventListener('input', function () {
+                    var pendiente = campos.some(cambio);
+                    aprobar.querySelector('button').disabled = pendiente;
+                    document.getElementById('avisoSinGuardar').hidden = !pendiente;
+                });
+                aprobar.addEventListener('submit', function (evento) {
+                    if (!confirm('¿Aprobar el conteo? Se registrará un ajuste por cada diferencia.')) {
+                        evento.preventDefault();
+                    }
+                });
+            }
+        })();
+    </script>
+</body>
+</html>

@@ -641,3 +641,83 @@ main {
     max-height: 360px;
     overflow-y: auto;
 }
+
+/* ===== Movimientos anulados ===== */
+.movimiento-anulado td {
+    opacity: 0.6;
+}
+
+/* ===== Kardex valorizado y conteo físico ===== */
+.tabla-valorizada th,
+.tabla-valorizada td {
+    padding: 0.6rem 0.65rem;
+    font-size: 0.85rem;
+}
+
+.tabla-valorizada td.text-end {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.tabla-valorizada .inicio-grupo {
+    border-left: 1px solid #e2e8f0;
+}
+
+.campo-cantidad {
+    width: 110px;
+    margin-left: auto;
+}
+
+/* ===== Ajustes de ancho y botones ===== */
+.navbar .nav-link {
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) and (max-width: 1399.98px) {
+    .navbar .nav-link {
+        padding: 0.5rem 0.6rem !important;
+        margin: 0;
+        font-size: 0.85rem;
+    }
+}
+
+.tabla-compacta th,
+.tabla-compacta td {
+    padding: 0.7rem 0.6rem !important;
+    font-size: 0.875rem;
+}
+
+.kpi-detalle {
+    display: block;
+    font-size: 0.68rem;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.btn-outline-secondary {
+    border: 1px solid #cbd5e1;
+}
+
+.btn-outline-danger {
+    border: 1px solid var(--color-danger);
+}
+
+.nav-pills .nav-link.active {
+    background: var(--color-primary);
+}
+
+.table.tabla-compacta thead th {
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+}
+
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+    .kpi-card {
+        padding: 0.9rem 0.7rem;
+        gap: 0.6rem;
+    }
+
+    .kpi-valor-sm {
+        font-size: 1rem;
+    }
+}

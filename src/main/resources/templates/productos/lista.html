@@ -20,14 +20,24 @@
         <!-- Header -->
         <div class="page-header">
             <h2><i class="bi bi-box-fill me-2" style="color: var(--color-secondary);"></i>Productos</h2>
-            <div th:if="${esAdmin}" class="d-flex gap-2">
-                <a th:href="@{/importar/productos}" class="btn btn-outline-primary" title="Cargar varios productos desde Excel o CSV">
+            <div class="d-flex gap-2">
+                <a th:href="@{${filtros == '' ? '/productos/excel' : '/productos/excel?' + filtros}}"
+                   class="btn btn-success" title="Descargar el inventario con los filtros actuales">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
+                </a>
+                <a th:if="${esAdmin}" th:href="@{/importar/productos}" class="btn btn-outline-primary" title="Cargar varios productos desde Excel o CSV">
                     <i class="bi bi-upload me-1"></i> Importar
                 </a>
-                <a th:href="@{/productos/nuevo}" class="btn btn-primary">
+                <a th:if="${esAdmin}" th:href="@{/productos/nuevo}" class="btn btn-primary">
                     <i class="bi bi-plus-lg me-1"></i> Nuevo Producto
                 </a>
             </div>
+        </div>
+
+        <div th:if="${esAdmin and sinCosto > 0}" class="alert alert-warning">
+            <i class="bi bi-cash-coin me-2"></i>
+            <span th:text="|Productos con stock y sin costo registrado: ${sinCosto}. Su kardex solo se lleva en unidades.|"></span>
+            <a th:href="@{/productos/costos}" class="alert-link ms-1">Ingresar costos</a>
         </div>
 
         <!-- Búsqueda y filtros -->
@@ -38,7 +48,7 @@
                         <div class="input-group">
                             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
                             <input type="text" name="texto" class="form-control" th:value="${texto}"
-                                   placeholder="Buscar por nombre...">
+                                   placeholder="Buscar por nombre o código...">
                         </div>
                     </div>
                     <div class="col-md-3">
@@ -72,17 +82,18 @@
                     <table class="table" th:if="${!pagina.isEmpty()}">
                         <thead>
                             <tr>
-                                <th>#</th>
+                                <th>Código</th>
                                 <th>Nombre</th>
                                 <th>Categoría</th>
                                 <th class="text-end">Precio</th>
+                                <th class="text-end">Costo prom.</th>
                                 <th class="text-center">Stock</th>
                                 <th class="text-center">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="producto, iterStat : ${pagina.content}">
-                                <td th:text="${pagina.number * pagina.size + iterStat.count}"></td>
+                            <tr th:each="producto : ${pagina.content}">
+                                <td class="text-nowrap font-monospace small" th:text="${producto.codigo ?: '—'}"></td>
                                 <td>
                                     <strong th:text="${producto.nombre}"></strong>
                                     <br th:if="${producto.descripcion != null}">
@@ -95,6 +106,9 @@
                                 </td>
                                 <td class="text-end fw-semibold"
                                     th:text="'S/ ' + ${#numbers.formatDecimal(producto.precio, 1, 'COMMA', 2, 'POINT')}"></td>
+                                <td class="text-end text-nowrap" th:if="${!producto.sinCosto and producto.costoPromedio != null}"
+                                    th:text="'S/ ' + ${#numbers.formatDecimal(producto.costoPromedio, 1, 'COMMA', 2, 'POINT')}"></td>
+                                <td class="text-end text-muted" th:unless="${!producto.sinCosto and producto.costoPromedio != null}">—</td>
                                 <td class="text-center text-nowrap">
                                     <span th:if="${producto.stockBajo}" class="badge badge-stock-bajo"
                                           title="Stock crítico">
@@ -104,7 +118,7 @@
                                     <span th:unless="${producto.stockBajo}" class="badge badge-stock-ok">
                                         <span th:text="${producto.stock}"></span>
                                     </span>
-                                    <br><small class="text-muted" th:text="'mín. ' + ${producto.stockMinimo}"></small>
+                                    <br><small class="text-muted" th:text="${producto.unidadMedida.abreviatura + ' · mín. ' + producto.stockMinimo}"></small>
                                 </td>
                                 <td class="text-center text-nowrap">
                                     <a th:href="@{/kardex(productoId=${producto.id})}"

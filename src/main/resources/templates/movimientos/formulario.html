@@ -29,8 +29,8 @@
                                     <select class="form-select" id="producto" th:field="*{producto.id}"
                                             th:classappend="${#fields.hasErrors('producto')} ? 'is-invalid'" required>
                                         <option value="">-- Seleccionar producto --</option>
-                                        <option th:each="prod : ${productos}" th:value="${prod.id}"
-                                                th:text="${prod.nombre + ' (Stock: ' + prod.stock + ')'}"></option>
+                                        <option th:each="prod : ${productos}" th:data-costo="${prod.sinCosto ? null : prod.costoPromedio}" th:value="${prod.id}"
+                                                th:text="${prod.codigo + ' · ' + prod.nombre + ' (Stock: ' + prod.stock + ')'}"></option>
                                     </select>
                                     <div class="invalid-feedback" th:if="${#fields.hasErrors('producto')}" th:errors="*{producto}"></div>
                                 </div>
@@ -43,6 +43,34 @@
                                     </select>
                                     <div class="invalid-feedback" th:if="${#fields.hasErrors('tipo')}" th:errors="*{tipo}"></div>
                                 </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-7 mb-3">
+                                    <label for="operacion" class="form-label">Operación <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="operacion" th:field="*{operacion}" th:errorclass="is-invalid" required>
+                                        <option value="">-- Seleccionar operación --</option>
+                                        <option th:each="o : ${operaciones}" th:value="${o}" th:text="${o.nombre}"
+                                                th:data-tipos="${o.tiposAdmitidos}"></option>
+                                    </select>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('operacion')}" th:errors="*{operacion}"></div>
+                                </div>
+                                <div class="col-md-5 mb-3">
+                                    <label for="cantidad" class="form-label">Cantidad <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="cantidad" th:field="*{cantidad}"
+                                           th:errorclass="is-invalid" min="1" placeholder="Ingrese la cantidad" required>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('cantidad')}" th:errors="*{cantidad}"></div>
+                                </div>
+                            </div>
+
+                            <!-- Solo para ENTRADAS: las salidas usan siempre el costo promedio -->
+                            <div class="mb-3" id="campoCosto">
+                                <label for="costoUnitario" class="form-label">Costo unitario (S/)
+                                    <span class="text-danger" id="costoObligatorio">*</span></label>
+                                <input type="number" class="form-control" id="costoUnitario" th:field="*{costoUnitario}"
+                                       th:errorclass="is-invalid" step="any" min="0" placeholder="0.00">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('costoUnitario')}" th:errors="*{costoUnitario}"></div>
+                                <div class="form-text" id="ayudaCosto"></div>
                             </div>
 
                             <!-- Solo para ENTRADAS: de quién viene la mercadería (opcional) -->
@@ -58,12 +86,33 @@
                                 </div>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="cantidad" class="form-label">Cantidad <span class="text-danger">*</span></label>
-                                <input type="number" class="form-control" id="cantidad" th:field="*{cantidad}"
-                                       th:errorclass="is-invalid" min="1" placeholder="Ingrese la cantidad" required>
-                                <div class="invalid-feedback" th:if="${#fields.hasErrors('cantidad')}" th:errors="*{cantidad}"></div>
-                            </div>
+                            <fieldset class="border rounded p-3 mb-3">
+                                <legend class="form-label float-none w-auto px-2 mb-0">Documento <span class="text-muted small">(opcional)</span></legend>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label for="docTipo" class="form-label small">Tipo</label>
+                                        <select class="form-select" id="docTipo" th:field="*{docTipo}" th:errorclass="is-invalid">
+                                            <option value="">-- Sin documento --</option>
+                                            <option th:each="d : ${documentos}" th:value="${d}" th:text="${d.nombre}"></option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="docFecha" class="form-label small">Fecha de emisión</label>
+                                        <input type="date" class="form-control" id="docFecha" th:field="*{docFecha}" th:errorclass="is-invalid">
+                                        <div class="invalid-feedback" th:if="${#fields.hasErrors('docFecha')}" th:errors="*{docFecha}"></div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="docSerie" class="form-label small">Serie</label>
+                                        <input type="text" class="form-control" id="docSerie" th:field="*{docSerie}"
+                                               th:errorclass="is-invalid" maxlength="10" placeholder="F001">
+                                    </div>
+                                    <div class="col-md-8">
+                                        <label for="docNumero" class="form-label small">Número</label>
+                                        <input type="text" class="form-control" id="docNumero" th:field="*{docNumero}"
+                                               th:errorclass="is-invalid" maxlength="20" placeholder="000123">
+                                    </div>
+                                </div>
+                            </fieldset>
 
                             <div class="mb-4">
                                 <label for="observacion" class="form-label">Observación</label>
@@ -91,14 +140,42 @@
     <footer th:replace="~{fragments/layout :: footer}"></footer>
     <div th:replace="~{fragments/layout :: scripts}"></div>
     <script>
-        // Muestra el campo "Proveedor" solo cuando el movimiento es una ENTRADA
+        // Proveedor y costo solo aplican a las ENTRADAS; las operaciones dependen del tipo
         document.addEventListener('DOMContentLoaded', function () {
             var tipo = document.getElementById('tipo');
             var campoProveedor = document.getElementById('campoProveedor');
+            var campoCosto = document.getElementById('campoCosto');
+            var costo = document.getElementById('costoUnitario');
+            var ayuda = document.getElementById('ayudaCosto');
+            var producto = document.getElementById('producto');
+            var operacion = document.getElementById('operacion');
+
             function actualizar() {
-                campoProveedor.style.display = tipo.value === 'ENTRADA' ? '' : 'none';
+                var esEntrada = tipo.value === 'ENTRADA';
+                campoProveedor.style.display = esEntrada ? '' : 'none';
+                campoCosto.style.display = esEntrada ? '' : 'none';
+                costo.disabled = !esEntrada;
+
+                Array.from(operacion.options).forEach(function (opcion) {
+                    var tipos = opcion.dataset.tipos;
+                    opcion.hidden = opcion.disabled = !!(tipos && tipo.value && !tipos.split(' ').includes(tipo.value));
+                });
+                if (operacion.selectedOptions[0] && operacion.selectedOptions[0].disabled) {
+                    operacion.value = '';
+                }
+
+                var esCompra = operacion.value === 'COMPRA';
+                costo.required = esEntrada && esCompra;
+                document.getElementById('costoObligatorio').hidden = !esCompra;
+                var elegido = producto.selectedOptions[0];
+                var promedio = elegido && elegido.dataset.costo;
+                ayuda.textContent = promedio
+                    ? 'Costo promedio actual: S/ ' + Number(promedio).toFixed(2) + (esCompra ? '' : '. Si lo deja vacío, se usa ese costo.')
+                    : 'Costo de cada unidad, sin IGV.';
             }
-            tipo.addEventListener('change', actualizar);
+            [tipo, operacion, producto].forEach(function (campo) {
+                campo.addEventListener('change', actualizar);
+            });
             actualizar();
         });
     </script>

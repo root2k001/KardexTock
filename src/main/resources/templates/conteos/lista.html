@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Conteos físicos - KardexTock')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+    <main class="container py-4 animate-in">
+        <!-- Mensajes flash -->
+        <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            <span th:text="${mensaje}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <div class="page-header">
+            <h2><i class="bi bi-clipboard-check me-2" style="color: var(--color-primary);"></i>Conteos físicos</h2>
+        </div>
+
+        <!-- Abrir un conteo -->
+        <div class="card filtros-card mb-3" th:if="${esAdmin and !hayAbierto}">
+            <div class="card-body">
+                <form th:action="@{/conteos/abrir}" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label for="categoriaId" class="form-label small mb-1">Qué se va a contar</label>
+                        <select id="categoriaId" name="categoriaId" class="form-select">
+                            <option value="">Todos los productos</option>
+                            <option th:each="c : ${categorias}" th:value="${c.id}" th:text="|Categoría: ${c.nombre}|"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i> Abrir conteo</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive" th:unless="${conteos.isEmpty()}">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>N°</th>
+                                <th>Alcance</th>
+                                <th class="text-center">Estado</th>
+                                <th>Abierto</th>
+                                <th>Cerrado</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="c : ${conteos}">
+                                <td th:text="${c.id}"></td>
+                                <td class="fw-semibold" th:text="${c.alcance}"></td>
+                                <td class="text-center">
+                                <span class="badge" th:classappend="${c.abierto ? 'text-bg-warning' : (c.estado.name() == 'APROBADO' ? 'text-bg-success' : 'text-bg-secondary')}"
+                                      th:text="${c.estado}"></span>
+                                </td>
+                                <td th:text="|${#temporals.format(c.fechaApertura, 'dd/MM/yyyy HH:mm')} · ${c.abiertoPor}|"></td>
+                                <td th:text="${c.abierto ? '—' : #temporals.format(c.fechaCierre, 'dd/MM/yyyy HH:mm') + ' · ' + c.cerradoPor}"></td>
+                                <td class="text-end">
+                                    <a th:href="@{/conteos/{id}(id=${c.id})}" class="btn btn-outline-primary btn-sm"
+                                       th:text="${c.abierto} ? 'Contar' : 'Ver'"></a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:if="${conteos.isEmpty()}" class="empty-state">
+                    <i class="bi bi-clipboard-check"></i>
+                    <p>Todavía no se ha hecho ningún conteo físico.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

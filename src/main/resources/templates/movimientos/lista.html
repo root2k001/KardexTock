@@ -75,22 +75,24 @@
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table" th:if="${!pagina.isEmpty()}">
+                    <table class="table tabla-compacta" th:if="${!pagina.isEmpty()}">
                         <thead>
                             <tr>
-                                <th>#</th>
+                                <th>N°</th>
                                 <th>Fecha</th>
                                 <th>Producto</th>
                                 <th class="text-center">Tipo</th>
                                 <th class="text-center">Cantidad</th>
-                                <th>Proveedor</th>
+                                <th class="text-end">Costo total</th>
+                                <th>Documento y proveedor</th>
                                 <th>Observación</th>
-                                <th>Registrado por</th>
+                                <th>Usuario</th>
+                                <th th:if="${esAdmin}"></th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="mov, iterStat : ${pagina.content}">
-                                <td th:text="${pagina.number * pagina.size + iterStat.count}"></td>
+                            <tr th:each="mov : ${pagina.content}" th:classappend="${mov.anulado} ? 'movimiento-anulado'">
+                                <td class="text-muted" th:text="${mov.id}"></td>
                                 <td class="text-nowrap" th:text="${#temporals.format(mov.fecha, 'dd/MM/yyyy HH:mm')}"></td>
                                 <td>
                                     <a th:href="@{/kardex(productoId=${mov.producto.id})}" class="fw-semibold text-decoration-none"
@@ -103,14 +105,31 @@
                                     <span th:if="${mov.tipo.name() == 'SALIDA'}" class="badge badge-salida">
                                         <i class="bi bi-arrow-up-circle me-1"></i> SALIDA
                                     </span>
+                                    <div class="small text-muted mt-1" th:unless="${mov.operacion.name() == 'OTROS'}" th:text="${mov.operacion.nombre}"></div>
+                                    <span th:if="${mov.anulado}" class="badge text-bg-secondary mt-1">Anulado</span>
+                                    <span th:if="${mov.anulacion}" class="badge text-bg-light border mt-1">Anulación</span>
                                 </td>
                                 <td class="text-center fw-semibold" th:text="${mov.cantidad}"></td>
-                                <td th:text="${mov.proveedor != null ? mov.proveedor.razonSocial : '—'}"
-                                    th:classappend="${mov.proveedor == null ? 'text-muted' : ''}"></td>
+                                <td class="text-end text-nowrap" th:if="${mov.costoTotal != null}"
+                                    th:text="'S/ ' + ${#numbers.formatDecimal(mov.costoTotal, 1, 'COMMA', 2, 'POINT')}"></td>
+                                <td class="text-end text-muted" th:unless="${mov.costoTotal != null}">—</td>
+                                <td>
+                                    <span th:if="${mov.documento != null}" th:text="${mov.documento}"></span>
+                                    <div th:if="${mov.proveedor != null}" class="small text-muted" th:text="${mov.proveedor.razonSocial}"></div>
+                                    <span th:if="${mov.documento == null and mov.proveedor == null}" class="text-muted">—</span>
+                                </td>
                                 <td th:text="${mov.observacion ?: '—'}"
                                     th:classappend="${mov.observacion == null ? 'text-muted' : ''}"></td>
                                 <td class="text-nowrap" th:text="${mov.registradoPor ?: '—'}"
                                     th:classappend="${mov.registradoPor == null ? 'text-muted' : ''}"></td>
+                                <td th:if="${esAdmin}" class="text-end">
+                                    <button th:unless="${mov.anulado or mov.anulacion}" type="button" class="btn btn-outline-secondary btn-sm"
+                                            data-bs-toggle="modal" data-bs-target="#modalAnular"
+                                            th:data-accion="@{/movimientos/anular/{id}(id=${mov.id})}"
+                                            th:data-descripcion="|#${mov.id}: ${mov.tipo} de ${mov.cantidad} · ${mov.producto.nombre}|">
+                                        Anular
+                                    </button>
+                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -135,7 +154,39 @@
         </div>
     </main>
 
+    <!-- Anular un movimiento: pide el motivo -->
+    <div th:if="${esAdmin}" class="modal fade" id="modalAnular" tabindex="-1" aria-labelledby="tituloAnular" aria-hidden="true">
+        <div class="modal-dialog">
+            <form method="post" th:action="@{/movimientos}" class="modal-content" id="formAnular">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloAnular">Anular movimiento</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="fw-semibold mb-2" id="descripcionAnular"></p>
+                    <p class="small text-muted">
+                        El movimiento no se borra: se registra otro inverso al mismo costo y ambos quedan en el kardex.
+                    </p>
+                    <label for="motivo" class="form-label">Motivo <span class="text-danger">*</span></label>
+                    <textarea id="motivo" name="motivo" class="form-control" rows="2" maxlength="400" required></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Volver</button>
+                    <button type="submit" class="btn btn-danger">Anular movimiento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <footer th:replace="~{fragments/layout :: footer}"></footer>
     <div th:replace="~{fragments/layout :: scripts}"></div>
+    <script th:if="${esAdmin}">
+        document.getElementById('modalAnular').addEventListener('show.bs.modal', function (evento) {
+            var boton = evento.relatedTarget;
+            document.getElementById('formAnular').action = boton.dataset.accion;
+            document.getElementById('descripcionAnular').textContent = boton.dataset.descripcion;
+            document.getElementById('motivo').value = '';
+        });
+    </script>
 </body>
 </html>
