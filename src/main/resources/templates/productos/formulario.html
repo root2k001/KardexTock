@@ -15,6 +15,10 @@
                         </h5>
                     </div>
                     <div class="card-body">
+                        <div th:if="${error}" class="alert alert-danger" role="alert">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            <span th:text="${error}"></span>
+                        </div>
                         <form th:action="@{/productos/guardar}" th:object="${producto}" method="post">
                             <!-- ID oculto para edición -->
                             <input type="hidden" th:field="*{id}">
@@ -33,6 +37,30 @@
                                            th:errorclass="is-invalid"
                                            step="0.01" min="0" placeholder="0.00" required>
                                     <div class="invalid-feedback" th:if="${#fields.hasErrors('precio')}" th:errors="*{precio}"></div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label for="codigo" class="form-label">Código</label>
+                                    <input type="text" class="form-control" id="codigo" th:field="*{codigo}"
+                                           th:errorclass="is-invalid" maxlength="30"
+                                           th:placeholder="${producto.id == null} ? 'Automático'">
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('codigo')}" th:errors="*{codigo}"></div>
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="unidadMedida" class="form-label">Unidad de medida <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="unidadMedida" th:field="*{unidadMedida}" th:errorclass="is-invalid" required>
+                                        <option th:each="v : ${unidades}" th:value="${v}" th:text="${v.nombre}"></option>
+                                    </select>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('unidadMedida')}" th:errors="*{unidadMedida}"></div>
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="tipoExistencia" class="form-label">Tipo de existencia <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="tipoExistencia" th:field="*{tipoExistencia}" th:errorclass="is-invalid" required>
+                                        <option th:each="v : ${existencias}" th:value="${v}" th:text="${v.nombre}"></option>
+                                    </select>
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('tipoExistencia')}" th:errors="*{tipoExistencia}"></div>
                                 </div>
                             </div>
 
@@ -71,6 +99,14 @@
                                            th:errorclass="is-invalid" min="0" placeholder="0">
                                     <div class="invalid-feedback" th:if="${#fields.hasErrors('stock')}" th:errors="*{stock}"></div>
                                     <div class="form-text">Se registrará como un movimiento de ENTRADA "Stock inicial".</div>
+                                </div>
+
+                                <div class="col-md-6 mb-3" th:if="${producto.id == null}">
+                                    <label for="costoInicial" class="form-label">Costo unitario del stock inicial (S/)</label>
+                                    <input type="number" class="form-control" id="costoInicial" th:field="*{costoInicial}"
+                                           th:errorclass="is-invalid" step="any" min="0" placeholder="0.00">
+                                    <div class="invalid-feedback" th:if="${#fields.hasErrors('costoInicial')}" th:errors="*{costoInicial}"></div>
+                                    <div class="form-text">Opcional. Sin él, el kardex se lleva solo en unidades.</div>
                                 </div>
 
                                 <!-- Al editar: el stock es de solo lectura; cambia únicamente con movimientos -->

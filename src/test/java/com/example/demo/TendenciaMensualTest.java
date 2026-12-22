@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
@@ -45,7 +46,7 @@ class TendenciaMensualTest {
         movimientos.deleteAll();
         productos.deleteAll();
         categorias.deleteAll();
-        producto = productos.save(new Producto("Arroz", null, 4.0, 0, categorias.save(new Categoria("Abarrotes", null))));
+        producto = productos.save(new Producto("Arroz", null, new BigDecimal("4.0"), 0, categorias.save(new Categoria("Abarrotes", null))));
     }
 
     private void mov(TipoMovimiento tipo, int cantidad, LocalDateTime fecha) {

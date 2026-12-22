@@ -16,6 +16,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,7 +47,7 @@ class MigracionesFlywayTest {
 
     @Test
     void laBaseQuedaEnLaUltimaVersionDeLasMigraciones() {
-        assertEquals("1", flyway.info().current().getVersion().getVersion());
+        assertEquals("4", flyway.info().current().getVersion().getVersion());
         assertEquals(0, flyway.info().pending().length);
     }
 
@@ -54,7 +56,7 @@ class MigracionesFlywayTest {
         // UsuariosIniciales ya sembró admin y operador al arrancar (enum rol, columna activo)
         assertTrue(usuarios.findByUsername("admin").isPresent());
 
-        Producto p = productoService.guardar(new Producto("Azúcar Rubia 1kg", "Bolsa", 4.2, 0,
+        Producto p = productoService.guardar(new Producto("Azúcar Rubia 1kg", "Bolsa", new BigDecimal("4.2"), 0,
                 categorias.save(new Categoria("Abarrotes migrados", null))));
         movimientoService.registrarMovimiento(new Movimiento(p, TipoMovimiento.ENTRADA, 12, "compra"));
 

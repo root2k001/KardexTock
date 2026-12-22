@@ -3,6 +3,9 @@ package com.example.demo.repository;
 import com.example.demo.model.Movimiento;
 import com.example.demo.model.Producto;
 import com.example.demo.model.TipoMovimiento;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -20,7 +23,17 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long>, J
     List<Movimiento> findAllByOrderByFechaDesc();
 
     /** Historial de un producto en orden cronológico (base del kardex). */
+    @EntityGraph(attributePaths = "proveedor")
     List<Movimiento> findByProductoIdOrderByFechaAscIdAsc(Long productoId);
+
+    /** Historial de todos los productos, en orden cronológico (para el kardex de todo el almacén). */
+    @EntityGraph(attributePaths = "proveedor")
+    List<Movimiento> findAllByOrderByFechaAscIdAsc();
+
+    /** Para exportar: trae producto, categoría y proveedor en la misma consulta. */
+    @Override
+    @EntityGraph(attributePaths = {"producto.categoria", "proveedor"})
+    List<Movimiento> findAll(Specification<Movimiento> filtros, Sort orden);
 
     List<Movimiento> findTop8ByOrderByFechaDescIdDesc();
 

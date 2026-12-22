@@ -27,6 +27,12 @@
 
     <main class="container py-4 animate-in" th:with="r=${resumen}">
 
+        <div th:if="${esAdmin and r.productosSinCosto > 0}" class="alert alert-warning">
+            <i class="bi bi-cash-coin me-2"></i>
+            <span th:text="|Productos con stock y sin costo registrado: ${r.productosSinCosto}. No suman en el valor al costo.|"></span>
+            <a th:href="@{/productos/costos}" class="alert-link ms-1">Ingresar costos</a>
+        </div>
+
         <!-- Indicadores -->
         <div class="row g-3 mb-4">
             <div class="col-6 col-md-4 col-xl-2">
@@ -52,8 +58,10 @@
                     <div class="kpi-icon icon-movimientos"><i class="bi bi-cash-stack"></i></div>
                     <div>
                         <div class="kpi-valor kpi-valor-sm"
-                             th:text="'S/ ' + ${#numbers.formatDecimal(r.valorInventario, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</div>
-                        <div class="kpi-label">Valor a precio de venta</div>
+                             th:text="'S/ ' + ${#numbers.formatDecimal(r.valorAlCosto, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</div>
+                        <div class="kpi-label">Valor al costo</div>
+                        <small class="kpi-detalle"
+                               th:text="'Venta: S/ ' + ${#numbers.formatDecimal(r.valorInventario, 1, 'COMMA', 2, 'POINT')}"></small>
                     </div>
                 </div>
             </div>

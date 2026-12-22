@@ -7,6 +7,8 @@ import com.example.demo.model.Producto;
 import com.example.demo.service.KardexService;
 import com.example.demo.service.ProductoService;
 import com.example.demo.service.ReporteExcelService;
+import com.example.demo.service.ReporteSunatService;
+import com.example.demo.config.EmpresaProperties;
 import com.example.demo.config.SeguridadConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -16,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -46,10 +49,16 @@ class KardexControllerTest {
     @MockitoBean
     ReporteExcelService reporteExcelService;
 
+    @MockitoBean
+    ReporteSunatService reporteSunatService;
+
+    @MockitoBean
+    EmpresaProperties empresa;
+
     private static Kardex kardexDe(String nombreProducto) {
-        Producto p = new Producto(nombreProducto, null, 10.0, 5, new Categoria("Bebidas", null));
+        Producto p = new Producto(nombreProducto, null, new BigDecimal("10.0"), 5, new Categoria("Bebidas", null));
         p.setId(3L);
-        return new Kardex(p, "Bebidas", null, null, 0, 0, List.of(), 5, 0);
+        return new Kardex(p, "Bebidas", null, null, 0, 0, null, List.of());
     }
 
     @Test

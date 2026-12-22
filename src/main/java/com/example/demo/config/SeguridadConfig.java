@@ -16,7 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * Inicio de sesión y permisos de la aplicación web.
  * <ul>
  *   <li>ADMIN: acceso total.</li>
- *   <li>OPERADOR: consulta todo (dashboard, listas, kardex, Excel) y registra movimientos.</li>
+ *   <li>OPERADOR: consulta todo (dashboard, listas, kardex, Excel) registra movimientos y anota conteos físicos.</li>
  * </ul>
  * Los usuarios se guardan en la tabla "usuarios" (ver UsuarioDetailsService).
  */
@@ -24,12 +24,13 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class SeguridadConfig {
 
-    /** Pantallas y acciones que modifican el catálogo (incluida la importación masiva): solo ADMIN. */
+    /** Acciones que modifican el catálogo, los costos o corrigen el stock: solo ADMIN. */
     private static final String[] SOLO_ADMIN = {
             "/categorias/nuevo", "/categorias/guardar", "/categorias/editar/**", "/categorias/eliminar/**",
             "/productos/nuevo", "/productos/guardar", "/productos/editar/**", "/productos/eliminar/**",
             "/proveedores/nuevo", "/proveedores/guardar", "/proveedores/editar/**", "/proveedores/eliminar/**",
-            "/importar/**",
+            "/importar/**", "/productos/costos/**", "/movimientos/anular/**",
+            "/conteos/abrir", "/conteos/*/aprobar", "/conteos/*/cancelar",
     };
 
     /** Rutas públicas: la pantalla de login, los estilos y la página de error. */
@@ -48,6 +49,7 @@ public class SeguridadConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/productos").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/productos/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/movimientos/*/anulacion").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/movimientos").hasAnyRole("ADMIN", "OPERADOR")
                         .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())

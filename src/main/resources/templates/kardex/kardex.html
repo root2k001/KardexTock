@@ -24,7 +24,7 @@
                         <select id="productoId" name="productoId" class="form-select" required>
                             <option value="">-- Seleccionar producto --</option>
                             <option th:each="p : ${productos}" th:value="${p.id}"
-                                    th:text="${p.nombre + ' (Stock: ' + p.stock + ')'}"
+                                    th:text="${p.codigo + ' · ' + p.nombre + ' (Stock: ' + p.stock + ')'}"
                                     th:selected="${p.id == productoId}"></option>
                         </select>
                     </div>
@@ -36,6 +36,7 @@
                         <label for="hasta" class="form-label small mb-1">Hasta</label>
                         <input type="date" id="hasta" name="hasta" class="form-control" th:value="${hasta}">
                     </div>
+                    <input type="hidden" name="vista" value="valorizado" th:if="${valorizado}">
                     <div class="col-md-3">
                         <button type="submit" class="btn btn-primary w-100">
                             <i class="bi bi-journal-text me-1"></i> Ver kardex
@@ -59,10 +60,11 @@
                 <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
                     <div>
                         <h4 class="mb-1 fw-bold" th:text="${k.producto.nombre}"></h4>
+                        <span class="font-monospace small me-2" th:text="${k.producto.codigo}"></span>
                         <span class="badge bg-light text-dark border me-2" th:text="${k.nombreCategoria}"></span>
                         <span class="text-muted small">
-                            Stock actual: <strong th:text="${k.producto.stock}"></strong> u. ·
-                            Stock mínimo: <strong th:text="${k.producto.stockMinimo}"></strong> u.
+                            Stock actual: <strong th:text="${k.producto.stock}"></strong> <span th:text="${k.producto.unidadMedida.abreviatura}"></span> ·
+                            Stock mínimo: <strong th:text="${k.producto.stockMinimo}"></strong>
                         </span>
                         <span th:if="${k.producto.stockBajo}" class="badge badge-stock-bajo ms-2">
                             <i class="bi bi-exclamation-triangle me-1"></i>Stock crítico
@@ -79,7 +81,8 @@
                         <a th:href="@{/movimientos/nuevo(productoId=${k.producto.id})}" class="btn btn-outline-primary">
                             <i class="bi bi-plus-lg me-1"></i> Registrar movimiento
                         </a>
-                        <a th:href="@{'/kardex/excel?' + ${filtros}}" class="btn btn-success">
+                        <a th:href="@{'/kardex/excel?' + ${filtros}}" class="btn btn-success"
+                           th:classappend="${valorizado and !k.valorizado} ? 'disabled'">
                             <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
                         </a>
                     </div>
@@ -120,8 +123,90 @@
                 movimientos; se incluyen en el saldo inicial para que el kardex cuadre con el stock actual.
             </div>
 
+            <!-- Unidades o valorizado -->
+            <ul class="nav nav-pills mb-3">
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${!valorizado} ? 'active'"
+                       th:href="@{/kardex(productoId=${productoId},desde=${desde},hasta=${hasta})}">Unidades</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${valorizado} ? 'active'"
+                       th:href="@{/kardex(productoId=${productoId},desde=${desde},hasta=${hasta},vista='valorizado')}">Valorizado</a>
+                </li>
+            </ul>
+            <div th:if="${valorizado and !k.valorizado}" class="alert alert-warning small">
+                <i class="bi bi-cash-coin me-2"></i>
+                En este período hay saldos o movimientos sin costo registrado (se muestran con —), así que el
+                Excel valorizado no está disponible.
+                <a th:if="${esAdmin and k.producto.sinCosto}" th:href="@{/productos/costos}" class="alert-link">Ingresar el costo</a>
+            </div>
+
+            <!-- Kardex valorizado: cantidad, costo unitario y costo total -->
+            <div class="card" th:if="${valorizado}">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table tabla-kardex tabla-valorizada">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2">Fecha</th>
+                                    <th rowspan="2">Operación</th>
+                                    <th colspan="3" class="text-center inicio-grupo">Entradas</th>
+                                    <th colspan="3" class="text-center inicio-grupo">Salidas</th>
+                                    <th colspan="3" class="text-center inicio-grupo">Saldo</th>
+                                </tr>
+                                <tr>
+                                    <th:block th:each="grupo : ${#numbers.sequence(1, 3)}">
+                                        <th class="text-end inicio-grupo">Cant.</th>
+                                        <th class="text-end">C. unit.</th>
+                                        <th class="text-end">Total</th>
+                                    </th:block>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="kardex-saldo-inicial">
+                                    <td th:text="${k.desde != null ? #temporals.format(k.desde, 'dd/MM/yyyy') : ''}"></td>
+                                    <td>SALDO INICIAL</td>
+                                    <td colspan="3" class="inicio-grupo"></td>
+                                    <td colspan="3" class="inicio-grupo"></td>
+                                    <th:block th:replace="~{:: grupo(${k.saldoInicial}, ${k.costoInicial}, ${k.valorInicial}, '')}"></th:block>
+                                </tr>
+                                <tr th:each="f : ${k.filas}">
+                                    <td class="text-nowrap" th:text="${#temporals.format(f.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                                    <td>
+                                        <span th:text="${f.operacion.name() == 'OTROS' ? f.tipo : f.operacion.nombre}"></span>
+                                        <span th:if="${f.anulado}" class="badge text-bg-secondary">Anulado</span>
+                                        <div class="small text-muted" th:text="${f.documento ?: f.detalle}"></div>
+                                    </td>
+                                    <th:block th:if="${f.esEntrada}">
+                                        <th:block th:replace="~{:: grupo(${f.entrada}, ${f.costoUnitario}, ${f.costoTotal}, 'text-entrada')}"></th:block>
+                                    </th:block>
+                                    <td colspan="3" class="inicio-grupo"></td>
+                                    <th:block th:unless="${f.esEntrada}">
+                                        <th:block th:replace="~{:: grupo(${f.salida}, ${f.costoUnitario}, ${f.costoTotal}, 'text-salida')}"></th:block>
+                                    </th:block>
+                                    <th:block th:replace="~{:: grupo(${f.saldo}, ${f.saldoCostoUnitario}, ${f.saldoValor}, 'fw-bold')}"></th:block>
+                                </tr>
+                                <tr th:if="${k.filas.isEmpty()}">
+                                    <td colspan="11" class="text-center text-muted py-4">
+                                        No hay movimientos en el período seleccionado.
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="kardex-totales">
+                                    <td colspan="2" class="text-end">TOTALES</td>
+                                    <th:block th:replace="~{:: grupo(${k.totalEntradas}, null, ${k.valorizado ? k.costoEntradas : null}, 'text-entrada')}"></th:block>
+                                    <th:block th:replace="~{:: grupo(${k.totalSalidas}, null, ${k.valorizado ? k.costoSalidas : null}, 'text-salida')}"></th:block>
+                                    <th:block th:replace="~{:: grupo(${k.saldoFinal}, ${k.costoFinal}, ${k.valorFinal}, '')}"></th:block>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             <!-- Tarjeta kardex -->
-            <div class="card">
+            <div class="card" th:unless="${valorizado}">
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table tabla-kardex">
@@ -152,8 +237,16 @@
                                     <td class="text-center">
                                         <span th:if="${f.tipo.name() == 'ENTRADA'}" class="badge badge-entrada">ENTRADA</span>
                                         <span th:if="${f.tipo.name() == 'SALIDA'}" class="badge badge-salida">SALIDA</span>
+                                        <span th:if="${f.anulado}" class="badge text-bg-secondary">Anulado</span>
                                     </td>
-                                    <td th:text="${f.detalle ?: '—'}" th:classappend="${f.detalle == null ? 'text-muted' : ''}"></td>
+                                    <td>
+                                        <div th:if="${f.operacion.name() != 'OTROS' or f.documento != null}" class="small text-muted">
+                                            <span th:if="${f.operacion.name() != 'OTROS'}" th:text="${f.operacion.nombre}"></span>
+                                            <span th:if="${f.documento != null}" th:text="${f.documento}"></span>
+                                        </div>
+                                        <span th:if="${f.detalle != null}" th:text="${f.detalle}"></span>
+                                        <span th:if="${f.detalle == null and f.documento == null and f.operacion.name() == 'OTROS'}" class="text-muted">—</span>
+                                    </td>
                                     <td class="text-center text-entrada" th:text="${f.entrada}"></td>
                                     <td class="text-center text-salida" th:text="${f.salida}"></td>
                                     <td class="text-center fw-bold" th:text="${f.saldo}"></td>
@@ -177,7 +270,60 @@
                 </div>
             </div>
         </th:block>
+
+        <!-- Formatos de la SUNAT -->
+        <div class="card mt-4">
+            <div class="card-header bg-white">
+                <i class="bi bi-file-earmark-ruled me-2" style="color: var(--color-primary);"></i>Registro de inventario permanente (formatos SUNAT)
+            </div>
+            <div class="card-body">
+                <div th:unless="${empresaCompleta}" class="alert alert-warning small">
+                    <i class="bi bi-building-exclamation me-2"></i>
+                    Falta configurar el RUC o la razón social de la empresa: en el archivo saldrá "NO CONFIGURADO".
+                </div>
+                <form th:action="@{/kardex/sunat}" method="get" class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label for="formato" class="form-label small mb-1">Formato</label>
+                        <select id="formato" name="formato" class="form-select">
+                            <option value="VALORIZADO">13.1 Inventario permanente valorizado</option>
+                            <option value="UNIDADES">12.1 Inventario permanente en unidades físicas</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="mes" class="form-label small mb-1">Mes</label>
+                        <input type="month" id="mes" name="mes" class="form-control" th:value="${mesActual}" th:max="${mesActual}" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="productoSunat" class="form-label small mb-1">Producto</label>
+                        <select id="productoSunat" name="productoId" class="form-select">
+                            <option value="">Todos los productos</option>
+                            <option th:each="p : ${productos}" th:value="${p.id}" th:text="${p.codigo + ' · ' + p.nombre}"
+                                    th:selected="${p.id == productoId}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="bi bi-file-earmark-excel me-1"></i> Descargar formato
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </main>
+
+    <!-- Tres celdas de la tabla valorizada: cantidad, costo unitario y costo total (— si no se conoce) -->
+    <th:block th:if="${false}">
+        <table>
+            <tr>
+                <th:block th:fragment="grupo(cantidad, unitario, total, estilo)">
+                    <td class="text-end inicio-grupo" th:classappend="${estilo}" th:text="${cantidad}"></td>
+                    <td class="text-end" th:text="${unitario == null ? '—' : #numbers.formatDecimal(unitario, 1, 'COMMA', 4, 'POINT')}"></td>
+                    <td class="text-end" th:classappend="${estilo}"
+                        th:text="${total == null ? '—' : #numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT')}"></td>
+                </th:block>
+            </tr>
+        </table>
+    </th:block>
 
     <footer th:replace="~{fragments/layout :: footer}"></footer>
     <div th:replace="~{fragments/layout :: scripts}"></div>

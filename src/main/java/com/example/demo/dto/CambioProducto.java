@@ -1,5 +1,6 @@
 package com.example.demo.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -13,6 +14,6 @@ import java.util.List;
  * @param cambios     qué cambió respecto a la versión anterior, p. ej. "Precio: S/ 4.00 → S/ 4.50"
  */
 public record CambioProducto(LocalDateTime fecha, String usuario, String accion,
-                             String nombre, String categoria, Double precio, Integer stockMinimo,
+                             String nombre, String categoria, BigDecimal precio, Integer stockMinimo,
                              List<String> cambios) {
 }

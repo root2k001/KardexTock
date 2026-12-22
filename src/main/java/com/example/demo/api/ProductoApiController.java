@@ -36,7 +36,7 @@ public class ProductoApiController {
     @GetMapping
     @Operation(summary = "Lista paginada de productos, ordenada por nombre")
     public PaginaApi<ProductoApi> listar(
-            @Parameter(description = "Texto contenido en el nombre") @RequestParam(required = false) String texto,
+            @Parameter(description = "Texto contenido en el nombre o el código") @RequestParam(required = false) String texto,
             @RequestParam(required = false) Long categoriaId,
             @Parameter(description = "Solo productos con stock <= stock mínimo")
             @RequestParam(defaultValue = "false") boolean stockCritico,

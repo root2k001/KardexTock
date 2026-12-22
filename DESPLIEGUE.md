@@ -134,6 +134,17 @@ mysqldump -u root -p --no-create-info --skip-triggers --ignore-table=inventario_
 mysql -h HOST -P 4000 -u USUARIO_TIDB -p --ssl-mode=VERIFY_IDENTITY inventario_db < datos.sql
 ```
 
+## 7. Actualizar una versión con datos
+
+Al arrancar, Flyway agrega las columnas y tablas nuevas sin borrar nada. Aun así, saca antes una copia:
+
+```bash
+mysqldump -h HOST -P 4000 -u USUARIO_TIDB -p --ssl-mode=VERIFY_IDENTITY --single-transaction inventario_db > copia.sql
+```
+
+Los productos que ya tenían stock quedan sin costo, porque no se puede deducir del precio de venta. Entra como ADMIN
+a **Productos > Ingresar costos** para empezar a valorizar su kardex.
+
 ## Si algo falla
 
 | Mensaje en Logs de Render | Causa probable |

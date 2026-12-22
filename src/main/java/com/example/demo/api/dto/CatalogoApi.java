@@ -4,6 +4,7 @@ import com.example.demo.dto.ResumenDashboard;
 import com.example.demo.model.Categoria;
 import com.example.demo.model.Proveedor;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /** Respuestas sencillas de la API: categorías, proveedores y el resumen del dashboard. */
@@ -26,11 +27,13 @@ public final class CatalogoApi {
     }
 
     public record ResumenApi(long totalProductos, long totalCategorias, long totalProveedores,
-                             long unidadesEnStock, double valorInventario, long entradasHoy, long salidasHoy,
+                             long unidadesEnStock, BigDecimal valorInventario,
+                             BigDecimal valorAlCosto, long productosSinCosto, long entradasHoy, long salidasHoy,
                              List<ProductoApi> productosStockCritico) {
         public static ResumenApi de(ResumenDashboard r) {
             return new ResumenApi(r.getTotalProductos(), r.getTotalCategorias(), r.getTotalProveedores(),
-                    r.getUnidadesEnStock(), r.getValorInventario(), r.getEntradasHoy(), r.getSalidasHoy(),
+                    r.getUnidadesEnStock(), r.getValorInventario(), r.getValorAlCosto(),
+                    r.getProductosSinCosto(), r.getEntradasHoy(), r.getSalidasHoy(),
                     r.getProductosStockCritico().stream().map(ProductoApi::de).toList());
         }
     }

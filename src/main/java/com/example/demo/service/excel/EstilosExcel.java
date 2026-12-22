@@ -15,6 +15,7 @@ public class EstilosExcel {
 
     private static final String ENTERO = "#,##0";
     private static final String IMPORTE = "#,##0.00";
+    private static final String COSTO = "#,##0.0000";
 
     private static final XSSFColor INDIGO = color(0x4f46e5);
     private static final XSSFColor BLANCO = color(0xffffff);
@@ -26,12 +27,12 @@ public class EstilosExcel {
     private static final XSSFColor ROJO = color(0xb91c1c);
 
     // Cabecera del reporte (sin bordes)
-    public final CellStyle empresa, empresaDetalle, titulo, etiqueta, valor;
+    public final CellStyle empresa, empresaDetalle, titulo, tituloLargo, etiqueta, valor;
     // Tabla
-    public final CellStyle encabezado, texto, centro, fechaHora, entero, enteroNegrita, importe;
-    public final CellStyle verde, ambar, rojo;
+    public final CellStyle encabezado, texto, centro, fechaHora, entero, enteroNegrita, importe, costo;
+    public final CellStyle verde, ambar, rojo, textoVerde, textoRojo;
     // Filas de saldo inicial y totales
-    public final CellStyle resumenTexto, resumenEntero, resumenImporte;
+    public final CellStyle resumenTexto, resumenEntero, resumenImporte, resumenCosto;
 
     private final XSSFWorkbook libro;
 
@@ -41,6 +42,8 @@ public class EstilosExcel {
         empresa = estilo(fuente(12, true, null), HorizontalAlignment.LEFT);
         empresaDetalle = estilo(fuente(9, false, GRIS_TEXTO), HorizontalAlignment.LEFT);
         titulo = estilo(fuente(16, true, INDIGO), HorizontalAlignment.LEFT);
+        tituloLargo = estilo(fuente(12, true, INDIGO), HorizontalAlignment.LEFT);
+        tituloLargo.setWrapText(true);
         etiqueta = estilo(fuente(10, true, GRIS_TEXTO), HorizontalAlignment.LEFT);
         valor = estilo(fuente(10, false, null), HorizontalAlignment.LEFT);
         valor.setWrapText(true);
@@ -56,10 +59,19 @@ public class EstilosExcel {
         enteroNegrita = conFormato(conBordes(estilo(fuente(10, true, null), HorizontalAlignment.RIGHT)), ENTERO);
         importe = conFormato(conBordes(estilo(fuente(10, false, null), HorizontalAlignment.RIGHT)), IMPORTE);
 
+        costo = conFormato(conBordes(estilo(fuente(10, false, null), HorizontalAlignment.RIGHT)), COSTO);
+
         verde = conBordes(estilo(fuente(10, true, VERDE), HorizontalAlignment.CENTER));
         ambar = conBordes(estilo(fuente(10, true, AMBAR), HorizontalAlignment.CENTER));
         rojo = conBordes(estilo(fuente(10, true, ROJO), HorizontalAlignment.CENTER));
 
+        textoVerde = conBordes(estilo(fuente(10, false, VERDE), HorizontalAlignment.LEFT));
+        textoVerde.setWrapText(true);
+        textoRojo = conBordes(estilo(fuente(10, false, ROJO), HorizontalAlignment.LEFT));
+        textoRojo.setWrapText(true);
+
+        resumenCosto = conFormato(rellena(conBordes(
+                estilo(fuente(10, true, null), HorizontalAlignment.RIGHT)), GRIS_FONDO), COSTO);
         resumenTexto = rellena(conBordes(estilo(fuente(10, true, null), HorizontalAlignment.RIGHT)), GRIS_FONDO);
         resumenEntero = conFormato(rellena(conBordes(
                 estilo(fuente(10, true, null), HorizontalAlignment.RIGHT)), GRIS_FONDO), ENTERO);
@@ -95,6 +107,9 @@ public class EstilosExcel {
         s.setBottomBorderColor(GRIS_BORDE);
         s.setLeftBorderColor(GRIS_BORDE);
         s.setRightBorderColor(GRIS_BORDE);
+        if (s.getAlignment() == HorizontalAlignment.LEFT || s.getAlignment() == HorizontalAlignment.RIGHT) {
+            s.setIndention((short) 1); // que el contenido no toque el borde
+        }
         return s;
     }
 

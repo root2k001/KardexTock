@@ -66,17 +66,66 @@ public class HojaReporte implements AutoCloseable {
 
     /** Fecha y usuario de emisión, una fila en blanco y los títulos de la tabla. */
     public void encabezado(String... columnas) {
-        String emision = LocalDateTime.now().format(FECHA_HORA) + " por " + emitidoPor;
+        String emision = emision(emitidoPor);
         dato("Emitido:", emision);
         siguiente++;
 
         filaEncabezado = siguiente;
+        filaDeTitulos(columnas).setHeightInPoints(30);
+        configurarImpresion(hoja, filaEncabezado, filaEncabezado, emision);
+    }
+
+    /**
+     * Títulos en dos niveles: las columnas sueltas ocupan ambos y las demás van agrupadas de
+     * {@code subtitulos.length} en {@code subtitulos.length} bajo cada grupo.
+     */
+    public void encabezadoAgrupado(String[] sueltas, String[] grupos, String[] subtitulos) {
+        String emision = emision(emitidoPor);
+        dato("Emitido:", emision);
+        siguiente++;
+
+        int filaGrupos = siguiente;
+        dosNiveles(hoja, estilos, filaGrupos, sueltas, grupos, subtitulos);
+        siguiente += 2;
+        filaEncabezado = filaGrupos + 1;
+        configurarImpresion(hoja, filaGrupos, filaEncabezado, emision);
+    }
+
+    /** Escribe los títulos en dos niveles en las filas {@code fila} y {@code fila + 1}. */
+    static void dosNiveles(XSSFSheet hoja, EstilosExcel estilos, int fila,
+                           String[] sueltas, String[] grupos, String[] subtitulos) {
+        Row arriba = hoja.createRow(fila);
+        Row abajo = hoja.createRow(fila + 1);
+        arriba.setHeightInPoints(18);
+        abajo.setHeightInPoints(28);
+        for (int c = 0; c < sueltas.length; c++) {
+            texto(arriba, c, sueltas[c], estilos.encabezado);
+            texto(abajo, c, null, estilos.encabezado);
+            hoja.addMergedRegion(new CellRangeAddress(fila, fila + 1, c, c));
+        }
+        int columna = sueltas.length;
+        for (String grupo : grupos) {
+            int inicio = columna;
+            for (String subtitulo : subtitulos) {
+                texto(arriba, columna, columna == inicio ? grupo : null, estilos.encabezado);
+                texto(abajo, columna++, subtitulo, estilos.encabezado);
+            }
+            if (columna - 1 > inicio) {
+                hoja.addMergedRegion(new CellRangeAddress(fila, fila, inicio, columna - 1));
+            }
+        }
+    }
+
+    private Row filaDeTitulos(String[] columnas) {
         Row r = nuevaFila();
-        r.setHeightInPoints(30);
         for (int c = 0; c < columnas.length; c++) {
             texto(r, c, columnas[c], estilos.encabezado);
         }
-        configurarImpresion(emision);
+        return r;
+    }
+
+    static String emision(String usuario) {
+        return LocalDateTime.now().format(FECHA_HORA) + " por " + usuario;
     }
 
     public Row nuevaFila() {
@@ -186,10 +235,15 @@ public class HojaReporte implements AutoCloseable {
         }
     }
 
-    private void configurarImpresion(String emision) {
+    private static void configurarImpresion(XSSFSheet hoja, int primeraTitulos, int ultimaTitulos, String emision) {
+        hoja.createFreezePane(0, ultimaTitulos + 1);
+        hoja.setRepeatingRows(new CellRangeAddress(primeraTitulos, ultimaTitulos, -1, -1));
+        paginaA4(hoja, emision);
+    }
+
+    /** A4 horizontal ajustado al ancho, con la emisión y el número de página al pie. */
+    static void paginaA4(XSSFSheet hoja, String emision) {
         hoja.setDisplayGridlines(false);
-        hoja.createFreezePane(0, filaEncabezado + 1);
-        hoja.setRepeatingRows(new CellRangeAddress(filaEncabezado, filaEncabezado, -1, -1));
         hoja.setFitToPage(true);
         hoja.setHorizontallyCenter(true);
         PrintSetup impresion = hoja.getPrintSetup();

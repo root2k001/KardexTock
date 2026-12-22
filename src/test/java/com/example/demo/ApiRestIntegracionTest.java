@@ -9,17 +9,20 @@ import com.example.demo.repository.CategoriaRepository;
 import com.example.demo.repository.MovimientoRepository;
 import com.example.demo.repository.ProductoRepository;
 import com.example.demo.repository.ProveedorRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.*;
@@ -39,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ApiRestIntegracionTest {
 
     @Autowired WebApplicationContext ctx;
+    @Autowired JdbcTemplate jdbc;
     @Autowired CategoriaRepository categorias;
     @Autowired ProductoRepository productos;
     @Autowired MovimientoRepository movimientos;
@@ -60,8 +64,13 @@ class ApiRestIntegracionTest {
         abarrotes = categorias.save(new Categoria("Abarrotes", "Secos")).getId();
     }
 
+    @AfterEach
+    void limpiar() {
+        BaseDeDatosDePrueba.vaciar(jdbc);
+    }
+
     private Producto producto(String nombre, int stock, int stockMinimo) {
-        Producto p = new Producto(nombre, null, 2.5, stock, categorias.findById(abarrotes).orElseThrow());
+        Producto p = new Producto(nombre, null, new BigDecimal("2.5"), stock, categorias.findById(abarrotes).orElseThrow());
         p.setStockMinimo(stockMinimo);
         return productos.save(p);
     }
@@ -325,5 +334,53 @@ class ApiRestIntegracionTest {
     @Test
     void documentacionRequiereIniciarSesion() throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(redirectedUrl("/login"));
+    }
+
+    // =================================================== costos y anulaciones
+
+    @Test
+    void compraConCostoYDocumentoYLuegoSeAnula() throws Exception {
+        Producto p = producto("Arroz", 0, 1);
+        String compra = """
+                {"productoId": %d, "tipo": "ENTRADA", "cantidad": 10, "operacion": "COMPRA", "costoUnitario": 4.5,
+                 "docTipo": "FACTURA", "docSerie": "F001", "docNumero": "77", "docFecha": "2026-01-15"}""".formatted(p.getId());
+        mvc.perform(post("/api/movimientos").with(operador).contentType(MediaType.APPLICATION_JSON).content(compra))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.costoTotal").value(45.0))
+                .andExpect(jsonPath("$.documento").value("Factura F001-77"));
+        Long id = movimientos.findByProducto(p).get(0).getId();
+        String anulacion = "/api/movimientos/" + id + "/anulacion";
+
+        mvc.perform(post(anulacion).with(operador).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"x\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(anulacion).with(admin).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(anulacion).with(admin).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"Duplicada\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tipo").value("SALIDA"))
+                .andExpect(jsonPath("$.anulaA").value(id));
+        mvc.perform(post(anulacion).with(admin).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"Duplicada\"}"))
+                .andExpect(status().isUnprocessableContent());
+
+        mvc.perform(get("/api/productos/" + p.getId() + "/kardex").with(operador))
+                .andExpect(jsonPath("$.valorizado").value(true))
+                .andExpect(jsonPath("$.valorFinal").value(0.0))
+                .andExpect(jsonPath("$.filas[0].anulado").value(true));
+    }
+
+    @Test
+    void actualizarSinIndicarCodigoNiUnidadLosConserva() throws Exception {
+        String datos = """
+                {"nombre": "Queso", "precio": 30, "stockMinimo": 1, "categoriaId": %d %s}""";
+        mvc.perform(post("/api/productos").with(admin).contentType(MediaType.APPLICATION_JSON).content(datos.formatted(abarrotes,
+                        ", \"codigo\": \"que-1\", \"unidadMedida\": \"KILOGRAMO\", \"stockInicial\": 2, \"costoInicial\": 18")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo").value("QUE-1"))
+                .andExpect(jsonPath("$.valorStock").value(36.0));
+        Long id = productos.findByCodigo("QUE-1").orElseThrow().getId();
+        mvc.perform(put("/api/productos/" + id).with(admin).contentType(MediaType.APPLICATION_JSON).content(datos.formatted(abarrotes, "")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("QUE-1"))
+                .andExpect(jsonPath("$.unidadMedida").value("KILOGRAMO"));
     }
 }

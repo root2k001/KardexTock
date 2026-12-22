@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -374,7 +375,7 @@ class KardexTockIntegracionTest {
     void kardexDeProductoAntiguoIncluyeSaldoDeApertura() throws Exception {
         // Producto guardado como lo hacía la versión anterior: con stock y sin movimiento que lo respalde
         Categoria c = categorias.save(new Categoria("Antiguos", null));
-        Producto antiguo = productos.save(new Producto("Producto antiguo", null, 5.0, 12, c));
+        Producto antiguo = productos.save(new Producto("Producto antiguo", null, new BigDecimal("5.0"), 12, c));
         movimiento(antiguo.getId(), "SALIDA", 2);
 
         MvcResult r = mvc.perform(get("/kardex").param("productoId", antiguo.getId().toString())).andReturn();
@@ -410,16 +411,16 @@ class KardexTockIntegracionTest {
         try (XSSFWorkbook libro = libro(r)) {
             Sheet hoja = libro.getSheet("Kardex");
             assertEquals("KardexTock", hoja.getRow(0).getCell(0).getStringCellValue(), "sin empresa configurada");
-            assertEquals("Café Altomayo", filaCon(hoja, "Producto:").getCell(2).getStringCellValue());
+            assertTrue(filaCon(hoja, "Producto:").getCell(2).getStringCellValue().endsWith(" · Café Altomayo"));
             Row salida = hoja.getRow(filaCon(hoja, "SALDO INICIAL").getRowNum() + 2);
             assertEquals("SALIDA", salida.getCell(2).getStringCellValue());
-            assertEquals("admin", salida.getCell(4).getStringCellValue());
-            assertEquals(CellType.FORMULA, salida.getCell(7).getCellType(), "el saldo se puede revisar en Excel");
-            assertEquals(14, (int) salida.getCell(7).getNumericCellValue());
+            assertEquals("admin", salida.getCell(5).getStringCellValue());
+            assertEquals(CellType.FORMULA, salida.getCell(8).getCellType(), "el saldo se puede revisar en Excel");
+            assertEquals(14, (int) salida.getCell(8).getNumericCellValue());
             Row totales = filaCon(hoja, "TOTALES Y SALDO FINAL");
-            assertEquals(20, (int) totales.getCell(5).getNumericCellValue());
-            assertEquals(6, (int) totales.getCell(6).getNumericCellValue());
-            assertEquals(14, (int) totales.getCell(7).getNumericCellValue());
+            assertEquals(20, (int) totales.getCell(6).getNumericCellValue());
+            assertEquals(6, (int) totales.getCell(7).getNumericCellValue());
+            assertEquals(14, (int) totales.getCell(8).getNumericCellValue());
             assertTrue(hoja.getFooter().getRight().contains("&P"), "páginas numeradas");
         }
     }
@@ -433,8 +434,8 @@ class KardexTockIntegracionTest {
             Sheet hoja = libro.getSheet("Kardex");
             assertNotNull(filaCon(hoja, "Sin movimientos en el período"));
             Row totales = filaCon(hoja, "TOTALES Y SALDO FINAL");
-            assertEquals(0, (int) totales.getCell(5).getNumericCellValue());
-            assertEquals(9, (int) totales.getCell(7).getNumericCellValue());
+            assertEquals(0, (int) totales.getCell(6).getNumericCellValue());
+            assertEquals(9, (int) totales.getCell(8).getNumericCellValue());
         }
     }
 
@@ -453,8 +454,8 @@ class KardexTockIntegracionTest {
             assertEquals("2", filaCon(hoja, "Registros:").getCell(2).getStringCellValue());
             Row totales = filaCon(hoja, "TOTALES");
             assertEquals(2, totales.getRowNum() - filaCon(hoja, "N°").getRowNum() - 1, "filas de datos");
-            assertEquals(15, (int) totales.getCell(5).getNumericCellValue());
-            assertEquals(0, (int) totales.getCell(6).getNumericCellValue());
+            assertEquals(15, (int) totales.getCell(7).getNumericCellValue());
+            assertEquals(0, (int) totales.getCell(8).getNumericCellValue());
         }
     }
 
@@ -475,12 +476,11 @@ class KardexTockIntegracionTest {
             int primera = filaCon(hoja, "N°").getRowNum() + 1;
             assertEquals("Arroz:Normal, Atún:Agotado, Avena:Crítico", java.util.stream.IntStream.range(primera, primera + 3)
                     .mapToObj(hoja::getRow)
-                    .map(f -> f.getCell(1).getStringCellValue() + ":" + f.getCell(5).getStringCellValue())
+                    .map(f -> f.getCell(2).getStringCellValue() + ":" + f.getCell(7).getStringCellValue())
                     .sorted().collect(java.util.stream.Collectors.joining(", ")));
             Row totales = filaCon(hoja, "TOTALES");
             assertEquals(primera + 3, totales.getRowNum(), "no incluye la categoría Bebidas");
-            assertEquals(12, (int) totales.getCell(3).getNumericCellValue());
-            assertEquals(120.0, totales.getCell(7).getNumericCellValue(), 0.001);
+            assertEquals(120.0, totales.getCell(11).getNumericCellValue(), 0.001);
         }
 
         MvcResult vacio = mvc.perform(get("/productos/excel").param("texto", "no existe")).andReturn();
@@ -517,7 +517,7 @@ class KardexTockIntegracionTest {
         ResumenDashboard resumen = (ResumenDashboard) r.getModelAndView().getModel().get("resumen");
         assertEquals(3, resumen.getTotalProductos());
         assertEquals(53, resumen.getUnidadesEnStock());
-        assertEquals(530.0, resumen.getValorInventario(), 0.001);
+        assertEquals(0, new BigDecimal("530").compareTo(resumen.getValorInventario()));
         assertEquals(2, resumen.getTotalStockCritico());
         assertEquals(53, resumen.getEntradasHoy());
         assertEquals("Producto agotado", resumen.getProductosStockCritico().get(0).getNombre(), "el más urgente primero");
@@ -530,7 +530,7 @@ class KardexTockIntegracionTest {
     @Test
     void todasLasPantallasCarganSinErrores() throws Exception {
         // vacías
-        for (String url : List.of("/", "/categorias", "/productos", "/proveedores", "/movimientos", "/kardex",
+        for (String url : List.of("/", "/categorias", "/productos", "/proveedores", "/movimientos", "/kardex", "/conteos", "/productos/costos",
                 "/categorias/nuevo", "/productos/nuevo", "/proveedores/nuevo", "/movimientos/nuevo")) {
             html(url);
         }
@@ -545,8 +545,10 @@ class KardexTockIntegracionTest {
         html("/proveedores");
         html("/movimientos");
         html("/kardex?productoId=" + p);
+        html("/kardex?productoId=" + p + "&vista=valorizado");
+        html("/productos/costos");
         String reponer = html("/movimientos/nuevo?productoId=" + p + "&tipo=ENTRADA");
-        assertTrue(reponer.contains("value=\"" + p + "\" selected"));
+        assertTrue(reponer.contains("value=\"" + p + "\" selected"), reponer);
         assertTrue(reponer.contains("value=\"ENTRADA\" selected"));
     }
 

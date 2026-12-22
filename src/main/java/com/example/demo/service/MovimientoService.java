@@ -6,9 +6,10 @@ import com.example.demo.model.Movimiento;
 import com.example.demo.model.Producto;
 import com.example.demo.model.Proveedor;
 import com.example.demo.model.TipoMovimiento;
+import com.example.demo.model.TipoOperacion;
 import com.example.demo.repository.MovimientoRepository;
-import com.example.demo.repository.ProductoRepository;
 import com.example.demo.repository.ProveedorRepository;
+import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -29,11 +32,17 @@ public class MovimientoService {
     /** Orden de las listas de movimientos: los más recientes primero. */
     public static final Sort RECIENTES_PRIMERO = Sort.by(Sort.Order.desc("fecha"), Sort.Order.desc("id"));
 
+    /** El resto de la observación lo ocupa "Anula el movimiento #...". */
+    private static final int MAX_MOTIVO = 400;
+
     @Autowired
     private MovimientoRepository movimientoRepository;
 
     @Autowired
-    private ProductoRepository productoRepository;
+    private BloqueoProducto bloqueo;
+
+    @Autowired
+    private EntityManager em;
 
     @Autowired
     private ProveedorRepository proveedorRepository;
@@ -70,9 +79,9 @@ public class MovimientoService {
     }
 
     /**
-     * Registra un movimiento de inventario y actualiza el stock del producto.
-     * - ENTRADA: suma la cantidad al stock actual (puede indicar el proveedor).
-     * - SALIDA: resta la cantidad del stock actual; nunca deja el stock en negativo.
+     * Registra un movimiento de inventario y actualiza el stock y el costo promedio del producto.
+     * - ENTRADA: suma la cantidad al stock actual (puede indicar el proveedor y el costo unitario).
+     * - SALIDA: resta la cantidad del stock actual, al costo promedio; nunca deja el stock en negativo.
      */
     @Transactional
     public Movimiento registrarMovimiento(Movimiento movimiento) {
@@ -87,29 +96,71 @@ public class MovimientoService {
         if (movimiento.getCantidad() == null || movimiento.getCantidad() <= 0) {
             throw new NegocioException("La cantidad debe ser mayor que cero");
         }
+        if (movimiento.getOperacion() == null) {
+            movimiento.setOperacion(TipoOperacion.OTROS);
+        }
+        if (!movimiento.getOperacion().admite(movimiento.getTipo())) {
+            throw new NegocioException("La operación \"" + movimiento.getOperacion().getNombre()
+                    + "\" no corresponde a una " + movimiento.getTipo());
+        }
+        if (movimiento.getOperacion() == TipoOperacion.COMPRA && movimiento.getCostoUnitario() == null) {
+            throw new NegocioException("Ingrese el costo unitario de la compra");
+        }
+        validarDocumento(movimiento);
 
-        // Cargar el producto completo desde la base de datos usando el ID que viene del formulario
-        Producto producto = productoRepository.findById(movimiento.getProducto().getId())
+        // Desde aquí, otro movimiento del mismo producto espera a que este termine
+        Producto producto = bloqueo.bloquear(movimiento.getProducto().getId())
                 .orElseThrow(() -> new NegocioException("El producto seleccionado no existe"));
+        movimiento.setProducto(producto);
+        movimiento.setProveedor(resolverProveedor(movimiento));
+        return aplicar(producto, movimiento, null);
+    }
 
-        int stockAnterior = producto.getStock();
-        if (movimiento.getTipo() == TipoMovimiento.ENTRADA) {
-            producto.setStock(stockAnterior + movimiento.getCantidad());
-        } else if (movimiento.getTipo() == TipoMovimiento.SALIDA) {
-            int nuevoStock = stockAnterior - movimiento.getCantidad();
-            if (nuevoStock < 0) {
-                log.warn("Stock insuficiente: se rechazó una salida de {} u. de \"{}\" (id {}); stock actual {}",
-                        movimiento.getCantidad(), producto.getNombre(), producto.getId(), stockAnterior);
-                throw new NegocioException("Stock insuficiente para \"" + producto.getNombre()
-                        + "\". Stock actual: " + stockAnterior
-                        + ", cantidad solicitada: " + movimiento.getCantidad());
-            }
-            producto.setStock(nuevoStock);
+    /**
+     * Anula un movimiento sin borrarlo: registra otro inverso, al mismo costo, que apunta al original.
+     */
+    @Transactional
+    public Movimiento anular(Long movimientoId, String motivo) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new NegocioException("Ingrese el motivo de la anulación");
+        }
+        if (motivo.trim().length() > MAX_MOTIVO) {
+            throw new NegocioException("El motivo no puede superar los " + MAX_MOTIVO + " caracteres");
+        }
+        Movimiento original = buscarPorId(movimientoId);
+        Producto producto = bloqueo.bloquear(original.getProducto().getId()).orElseThrow();
+        em.refresh(original); // otro usuario pudo anularlo mientras se esperaba el bloqueo
+        if (original.isAnulado()) {
+            throw new NegocioException("El movimiento #" + movimientoId + " ya está anulado");
+        }
+        if (original.isAnulacion()) {
+            throw new NegocioException("El movimiento #" + movimientoId + " es una anulación y no se puede anular");
         }
 
-        movimiento.setProveedor(resolverProveedor(movimiento));
-        movimiento.setProducto(producto);
-        productoRepository.save(producto);
+        TipoMovimiento inverso = original.getTipo() == TipoMovimiento.ENTRADA ? TipoMovimiento.SALIDA : TipoMovimiento.ENTRADA;
+        Movimiento anulacion = new Movimiento(producto, inverso, original.getCantidad(),
+                "Anula el movimiento #" + movimientoId + ": " + motivo.trim());
+        anulacion.setOperacion(TipoOperacion.OTROS);
+        anulacion.setAnulaA(original);
+        original.setAnulado(true);
+        // Un movimiento de cuando el producto no tenía costo se anula al promedio actual
+        BigDecimal costoOriginal = original.getSaldoValor() == null ? null : original.getCostoTotal();
+        return aplicar(producto, anulacion, costoOriginal);
+    }
+
+    /** Actualiza el producto (ya bloqueado) y guarda el movimiento. */
+    private Movimiento aplicar(Producto producto, Movimiento movimiento, BigDecimal costoTotalFijo) {
+        int stockAnterior = producto.getStock();
+        if (movimiento.getTipo() == TipoMovimiento.SALIDA && movimiento.getCantidad() > stockAnterior) {
+            log.warn("Stock insuficiente: se rechazó una salida de {} u. de \"{}\" (id {}); stock actual {}",
+                    movimiento.getCantidad(), producto.getNombre(), producto.getId(), stockAnterior);
+            throw new NegocioException("Stock insuficiente para \"" + producto.getNombre()
+                    + "\". Stock actual: " + stockAnterior
+                    + ", cantidad solicitada: " + movimiento.getCantidad());
+        }
+        Costeo.aplicar(producto, movimiento, costoTotalFijo);
+        // La fecha se toma con el producto bloqueado: el orden del kardex es el orden en que cambió el stock
+        movimiento.setFecha(LocalDateTime.now());
         Movimiento guardado = movimientoRepository.save(movimiento);
         log.info("Movimiento registrado: {} de {} u. de \"{}\" (id {}), stock {} -> {}",
                 movimiento.getTipo(), movimiento.getCantidad(), producto.getNombre(), producto.getId(),
@@ -121,6 +172,16 @@ public class MovimientoService {
                     producto.getStock(), producto.getStockMinimo(), guardado.getRegistradoPor()));
         }
         return guardado;
+    }
+
+    /** El documento es opcional, pero si se indica debe quedar identificado. */
+    private static void validarDocumento(Movimiento m) {
+        if (m.getDocTipo() == null && (m.getDocSerie() != null || m.getDocNumero() != null || m.getDocFecha() != null)) {
+            throw new NegocioException("Seleccione el tipo de documento");
+        }
+        if (m.getDocTipo() != null && m.getDocNumero() == null) {
+            throw new NegocioException("Ingrese el número del documento");
+        }
     }
 
     /** El proveedor solo se guarda en las entradas; en el formulario es opcional. */

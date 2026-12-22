@@ -7,6 +7,7 @@ import com.example.demo.exception.NegocioException;
 import com.example.demo.model.Categoria;
 import com.example.demo.model.Producto;
 import com.example.demo.model.Proveedor;
+import com.example.demo.model.UnidadMedida;
 import com.example.demo.repository.CategoriaRepository;
 import com.example.demo.repository.ProductoRepository;
 import com.example.demo.repository.ProveedorRepository;
@@ -30,6 +31,8 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,7 +61,8 @@ public class ImportacionService {
 
     // Columna de la plantilla que corresponde a cada propiedad validada (para ordenar los motivos)
     private static final Map<String, Integer> COLUMNA_PRODUCTO =
-            Map.of("nombre", 0, "descripcion", 1, "precio", 2, "stock", 3, "stockMinimo", 4);
+            Map.of("nombre", 0, "descripcion", 1, "precio", 2, "stock", 3, "stockMinimo", 4,
+                    "codigo", 6, "costoInicial", 8);
     private static final Map<String, Integer> COLUMNA_PROVEEDOR =
             Map.of("ruc", 0, "razonSocial", 1, "direccion", 2, "telefono", 3, "email", 4);
 
@@ -89,7 +93,7 @@ public class ImportacionService {
         if (filas.isEmpty()) {
             throw new NegocioException("El archivo no tiene filas para importar");
         }
-        validarEncabezado(tipo, filas.get(0));
+        int columnas = validarEncabezado(tipo, filas.get(0));
         List<LectorTabla.Fila> datos = filas.subList(1, filas.size()).stream()
                 .filter(f -> !f.enBlanco()).toList();
         if (datos.isEmpty()) {
@@ -101,15 +105,16 @@ public class ImportacionService {
         }
 
         ResultadoImportacion resultado = switch (tipo) {
-            case PRODUCTOS -> importarProductos(nombreArchivo, datos);
-            case PROVEEDORES -> importarProveedores(nombreArchivo, datos);
+            case PRODUCTOS -> importarProductos(nombreArchivo, datos, columnas);
+            case PROVEEDORES -> importarProveedores(nombreArchivo, datos, columnas);
         };
         log.info("Importación de {} desde \"{}\": {} importadas, {} rechazadas", tipo.getRuta(), nombreArchivo,
                 resultado.importadas(), resultado.rechazadas().size());
         return resultado;
     }
 
-    private void validarEncabezado(TipoImportacion tipo, LectorTabla.Fila encabezado) {
+    /** @return cuántas columnas de la plantilla trae el archivo: las obligatorias más las opcionales reconocidas */
+    private int validarEncabezado(TipoImportacion tipo, LectorTabla.Fila encabezado) {
         List<String> columnas = tipo.getColumnas();
         List<String> celdas = encabezado.celdas();
         boolean coincide = celdas.size() >= columnas.size();
@@ -121,6 +126,22 @@ public class ImportacionService {
                     + tipo.getTitulo().toLowerCase(Locale.ROOT) + ". La primera fila debe ser: "
                     + String.join(", ", columnas) + ". Descargue la plantilla y use esas columnas");
         }
+
+        List<String> todas = tipo.getTodas();
+        int reconocidas = columnas.size();
+        while (reconocidas < Math.min(todas.size(), celdas.size())
+                && clave(celdas.get(reconocidas)).equals(clave(todas.get(reconocidas)))) {
+            reconocidas++;
+        }
+        // Una columna opcional fuera de su lugar no se ignora en silencio: se perderían sus datos
+        Set<String> opcionales = tipo.getOpcionales().stream().map(ImportacionService::clave).collect(Collectors.toSet());
+        for (String celda : celdas.subList(reconocidas, celdas.size())) {
+            if (opcionales.contains(clave(celda))) {
+                throw new NegocioException("La columna \"" + celda.trim() + "\" no está en su lugar. Después de \""
+                        + columnas.get(columnas.size() - 1) + "\" van, en este orden: " + String.join(", ", tipo.getOpcionales()));
+            }
+        }
+        return reconocidas;
     }
 
     // ---------- productos ----------
@@ -128,15 +149,20 @@ public class ImportacionService {
     private record ProductoAceptado(Producto producto, String categoria) {
     }
 
-    private ResultadoImportacion importarProductos(String archivo, List<LectorTabla.Fila> datos) {
-        Set<String> existentes = productoRepository.findAll().stream()
-                .map(p -> clave(p.getNombre())).collect(Collectors.toCollection(HashSet::new));
+    private ResultadoImportacion importarProductos(String archivo, List<LectorTabla.Fila> datos, int columnas) {
+        Set<String> existentes = new HashSet<>();
+        Set<String> codigosExistentes = new HashSet<>();
+        for (Producto p : productoRepository.findAll()) {
+            existentes.add(clave(p.getNombre()));
+            codigosExistentes.add(p.getCodigo());
+        }
         Map<String, Integer> enArchivo = new HashMap<>();
+        Map<String, Integer> codigosEnArchivo = new HashMap<>();
         List<ProductoAceptado> aceptados = new ArrayList<>();
         List<FilaRechazada> rechazadas = new ArrayList<>();
 
         for (LectorTabla.Fila fila : datos) {
-            List<String> v = valores(fila, TipoImportacion.PRODUCTOS);
+            List<String> v = valores(fila, TipoImportacion.PRODUCTOS, columnas);
             TreeMap<Integer, List<String>> errores = new TreeMap<>();
 
             Producto producto = new Producto(v.get(0), vacioANulo(v.get(1)), null, 0, null);
@@ -148,6 +174,14 @@ public class ImportacionService {
             }
             producto.setStockMinimo(v.get(4).isBlank() ? Integer.valueOf(STOCK_MINIMO_POR_DEFECTO)
                     : entero(v.get(4), "Stock mínimo", 4, errores));
+            producto.setCodigo(v.get(6));
+            if (!v.get(7).isBlank()) {
+                UnidadMedida.deTexto(v.get(7)).ifPresentOrElse(producto::setUnidadMedida,
+                        () -> agregar(errores, 7, "Unidad: \"" + v.get(7) + "\" no es una unidad conocida"));
+            }
+            if (!v.get(8).isBlank()) {
+                producto.setCostoInicial(decimal(v.get(8), "Costo unitario", 8, errores));
+            }
             agregarViolaciones(validator.validate(producto), COLUMNA_PRODUCTO, errores);
 
             String categoria = v.get(5);
@@ -164,10 +198,19 @@ public class ImportacionService {
             } else if (!nombre.isEmpty() && enArchivo.containsKey(nombre)) {
                 motivos.add("El producto ya aparece en la fila " + enArchivo.get(nombre));
             }
+            String codigo = producto.getCodigo();
+            if (codigo != null && codigosExistentes.contains(codigo)) {
+                motivos.add("Ya existe un producto con el código " + codigo);
+            } else if (codigo != null && codigosEnArchivo.containsKey(codigo)) {
+                motivos.add("El código ya aparece en la fila " + codigosEnArchivo.get(codigo));
+            }
 
             if (motivos.isEmpty()) {
                 aceptados.add(new ProductoAceptado(producto, categoria));
                 enArchivo.put(nombre, fila.numero());
+                if (codigo != null) {
+                    codigosEnArchivo.put(codigo, fila.numero());
+                }
             } else {
                 rechazadas.add(new FilaRechazada(fila.numero(), v, String.join("; ", motivos)));
             }
@@ -177,6 +220,8 @@ public class ImportacionService {
         Map<String, Categoria> categorias = categoriaRepository.findAll().stream()
                 .collect(Collectors.toMap(c -> clave(c.getNombre()), c -> c, (a, b) -> a));
         List<String> creadas = new ArrayList<>();
+        // Primero los que traen código, para que un código generado no ocupe uno del archivo
+        aceptados.sort(Comparator.comparing(a -> a.producto().getCodigo() == null));
         for (ProductoAceptado aceptado : aceptados) {
             Categoria categoria = categorias.computeIfAbsent(clave(aceptado.categoria()), k -> {
                 creadas.add(aceptado.categoria());
@@ -190,13 +235,13 @@ public class ImportacionService {
 
     // ---------- proveedores ----------
 
-    private ResultadoImportacion importarProveedores(String archivo, List<LectorTabla.Fila> datos) {
+    private ResultadoImportacion importarProveedores(String archivo, List<LectorTabla.Fila> datos, int columnas) {
         Map<String, Integer> enArchivo = new HashMap<>();
         List<Proveedor> aceptados = new ArrayList<>();
         List<FilaRechazada> rechazadas = new ArrayList<>();
 
         for (LectorTabla.Fila fila : datos) {
-            List<String> v = valores(fila, TipoImportacion.PROVEEDORES);
+            List<String> v = valores(fila, TipoImportacion.PROVEEDORES, columnas);
             Proveedor proveedor = new Proveedor(v.get(0), v.get(1));
             proveedor.setDireccion(vacioANulo(v.get(2)));
             proveedor.setTelefono(vacioANulo(v.get(3)));
@@ -225,17 +270,21 @@ public class ImportacionService {
 
     // ---------- lectura de valores ----------
 
-    /** Valores de la fila en el orden de la plantilla: completa con "" y descarta columnas extra. */
-    private static List<String> valores(LectorTabla.Fila fila, TipoImportacion tipo) {
+    /**
+     * Valores de la fila en el orden de la plantilla: completa con "" y descarta columnas extra.
+     *
+     * @param columnas cuántas columnas de la plantilla trae el archivo
+     */
+    private static List<String> valores(LectorTabla.Fila fila, TipoImportacion tipo, int columnas) {
         List<String> v = new ArrayList<>();
-        for (int i = 0; i < tipo.getColumnas().size(); i++) {
-            v.add(i < fila.celdas().size() ? fila.celdas().get(i).trim() : "");
+        for (int i = 0; i < tipo.getTodas().size(); i++) {
+            v.add(i < columnas && i < fila.celdas().size() ? fila.celdas().get(i).trim() : "");
         }
         return v;
     }
 
     /** Acepta "24.5", "24,50", "S/ 24.50" y "1,234.50" / "1.234,50" (el último separador es el decimal). */
-    private static Double decimal(String texto, String columna, int indice, Map<Integer, List<String>> errores) {
+    private static BigDecimal decimal(String texto, String columna, int indice, Map<Integer, List<String>> errores) {
         String t = texto.replaceAll("(?i)s/", "").replaceAll("[\\s\\u00A0]", "");
         if (t.contains(",") && t.contains(".")) {
             t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(".", "").replace(',', '.') : t.replace(",", "");
@@ -243,7 +292,7 @@ public class ImportacionService {
             t = t.replace(',', '.');
         }
         try {
-            return new BigDecimal(t).doubleValue();
+            return new BigDecimal(t);
         } catch (NumberFormatException e) {
             agregar(errores, indice, columna + ": \"" + texto + "\" no es un número");
             return null;
@@ -304,7 +353,7 @@ public class ImportacionService {
     public byte[] plantilla(TipoImportacion tipo) {
         try (XSSFWorkbook libro = new XSSFWorkbook()) {
             Sheet hoja = libro.createSheet(tipo.getTitulo());
-            encabezado(libro, hoja, tipo.getColumnas());
+            encabezado(libro, hoja, tipo.getTodas());
 
             Sheet ayuda = libro.createSheet("Instrucciones");
             List<String> lineas = instrucciones(tipo);
@@ -322,12 +371,12 @@ public class ImportacionService {
     public byte[] reporteRechazadas(ResultadoImportacion resultado) {
         try (XSSFWorkbook libro = new XSSFWorkbook()) {
             Sheet hoja = libro.createSheet("Rechazadas");
-            List<String> columnas = new ArrayList<>(resultado.tipo().getColumnas());
+            List<String> columnas = new ArrayList<>(resultado.tipo().getTodas());
             columnas.add("Fila original");
             columnas.add("Motivo");
             encabezado(libro, hoja, columnas);
 
-            int n = resultado.tipo().getColumnas().size();
+            int n = resultado.tipo().getTodas().size();
             int r = 1;
             for (FilaRechazada rechazada : resultado.rechazadas()) {
                 Row fila = hoja.createRow(r++);
@@ -373,6 +422,10 @@ public class ImportacionService {
             lineas.add("• Stock inicial: opcional (0 si se deja vacío). Se registra como una ENTRADA en el kardex.");
             lineas.add("• Stock mínimo: opcional (" + STOCK_MINIMO_POR_DEFECTO + " si se deja vacío).");
             lineas.add("• Categoría: obligatoria. Si no existe una con ese nombre, se crea.");
+            lineas.add("• Código: opcional, máx. 30 caracteres. Si se deja vacío, el sistema genera uno (P00001).");
+            lineas.add("• Unidad: opcional (Unidad si se deja vacío). Valores: " + Arrays.stream(UnidadMedida.values())
+                    .map(UnidadMedida::getNombre).collect(Collectors.joining(", ")) + ".");
+            lineas.add("• Costo unitario: opcional. Es el costo de cada unidad del stock inicial, para el kardex valorizado.");
         } else {
             lineas.add("IMPORTAR PROVEEDORES");
             lineas.add("• RUC: obligatorio, 11 dígitos válidos. No puede repetirse ni existir ya en el sistema.");

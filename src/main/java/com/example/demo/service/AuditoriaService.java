@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.dto.CambioProducto;
 import com.example.demo.model.Categoria;
+import com.example.demo.model.ConCodigo;
 import com.example.demo.model.Producto;
 import com.example.demo.repository.ProductoRepository;
 import org.springframework.data.history.Revision;
@@ -9,6 +10,7 @@ import org.springframework.data.history.RevisionMetadata;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -69,10 +71,13 @@ public class AuditoriaService {
 
     private static List<String> diferencias(Producto antes, Producto despues) {
         List<String> cambios = new ArrayList<>();
+        comparar(cambios, "Código", texto(antes.getCodigo()), texto(despues.getCodigo()));
         comparar(cambios, "Nombre", antes.getNombre(), despues.getNombre());
         comparar(cambios, "Descripción", texto(antes.getDescripcion()), texto(despues.getDescripcion()));
         comparar(cambios, "Precio", soles(antes.getPrecio()), soles(despues.getPrecio()));
         comparar(cambios, "Stock mínimo", String.valueOf(antes.getStockMinimo()), String.valueOf(despues.getStockMinimo()));
+        comparar(cambios, "Unidad", nombre(antes.getUnidadMedida()), nombre(despues.getUnidadMedida()));
+        comparar(cambios, "Tipo de existencia", nombre(antes.getTipoExistencia()), nombre(despues.getTipoExistencia()));
         if (!Objects.equals(idCategoria(antes), idCategoria(despues))) {
             cambios.add("Categoría: " + nombreCategoria(antes.getCategoria())
                     + " → " + nombreCategoria(despues.getCategoria()));
@@ -90,7 +95,11 @@ public class AuditoriaService {
         return valor == null ? "(vacío)" : valor;
     }
 
-    private static String soles(Double monto) {
+    private static String nombre(ConCodigo valor) {
+        return valor == null ? "(vacío)" : valor.getNombre();
+    }
+
+    private static String soles(BigDecimal monto) {
         return monto == null ? "(vacío)" : String.format(Locale.ROOT, "S/ %.2f", monto);
     }
 

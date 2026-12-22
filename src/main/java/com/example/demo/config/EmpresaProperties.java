@@ -27,6 +27,19 @@ public class EmpresaProperties {
         return razonSocial.isEmpty() ? "KardexTock" : razonSocial;
     }
 
+    public String getRuc() {
+        return ruc;
+    }
+
+    public String getDireccion() {
+        return direccion;
+    }
+
+    /** true si están los datos que exigen los formatos de la SUNAT. */
+    public boolean isCompleta() {
+        return !razonSocial.isEmpty() && !ruc.isEmpty();
+    }
+
     /** "RUC 20... · Dirección" con los datos que haya, o cadena vacía. */
     public String getDetalle() {
         List<String> partes = new ArrayList<>();

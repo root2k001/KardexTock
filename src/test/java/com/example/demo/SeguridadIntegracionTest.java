@@ -17,6 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.*;
@@ -60,7 +62,7 @@ class SeguridadIntegracionTest {
 
     private Producto producto() {
         Categoria c = categorias.save(new Categoria("Abarrotes", null));
-        return productos.save(new Producto("Arroz", null, 4.0, 10, c));
+        return productos.save(new Producto("Arroz", null, new BigDecimal("4.0"), 10, c));
     }
 
     // ============================================================ inicio de sesión

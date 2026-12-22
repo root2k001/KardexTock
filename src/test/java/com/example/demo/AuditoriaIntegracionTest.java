@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -121,7 +122,7 @@ class AuditoriaIntegracionTest {
 
     @Test
     void cambiosSinSesionSeAtribuyenAlSistema() {
-        Producto p = new Producto("Sal", null, 1.0, 4, categorias.findById(categoriaId).orElseThrow());
+        Producto p = new Producto("Sal", null, new BigDecimal("1.0"), 4, categorias.findById(categoriaId).orElseThrow());
         Long id = productoService.guardar(p).getId();
 
         assertEquals("sistema", auditoriaService.historialDeProducto(id).get(0).usuario());

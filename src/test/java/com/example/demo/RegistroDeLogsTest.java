@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.math.BigDecimal;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -62,7 +63,7 @@ class RegistroDeLogsTest {
 
     private Producto productoNuevo(String nombre) {
         Categoria c = categorias.save(new Categoria("Logs " + nombre, null));
-        return productos.save(new Producto(nombre, null, 1.0, 0, c));
+        return productos.save(new Producto(nombre, null, new BigDecimal("1.0"), 0, c));
     }
 
     @Test

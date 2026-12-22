@@ -24,6 +24,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -55,7 +57,7 @@ class AlertaStockCriticoTest {
         movimientos.deleteAll();
         productos.deleteAll();
         categorias.deleteAll();
-        aceite = productos.save(new Producto("Aceite Primor 1L", null, 9.9, 10,
+        aceite = productos.save(new Producto("Aceite Primor 1L", null, new BigDecimal("9.9"), 10,
                 categorias.save(new Categoria("Abarrotes", null))));
     }
 

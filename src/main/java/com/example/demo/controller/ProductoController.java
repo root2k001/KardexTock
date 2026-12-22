@@ -1,7 +1,10 @@
 package com.example.demo.controller;
 
 import com.example.demo.exception.NegocioException;
+import com.example.demo.exception.RecursoNoEncontradoException;
 import com.example.demo.model.Producto;
+import com.example.demo.model.TipoExistencia;
+import com.example.demo.model.UnidadMedida;
 import com.example.demo.service.AuditoriaService;
 import com.example.demo.service.CategoriaService;
 import com.example.demo.service.ProductoService;
@@ -16,11 +19,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.Objects;
 
 @Controller
 @RequestMapping("/productos")
@@ -40,8 +47,15 @@ public class ProductoController {
 
     private static final int TAMANO_PAGINA = 10;
 
+    /** Solo los campos del formulario: el costo promedio y el valor del stock no se aceptan del navegador. */
+    @InitBinder("producto")
+    public void camposPermitidos(WebDataBinder binder) {
+        binder.setAllowedFields("id", "codigo", "nombre", "descripcion", "precio", "stock", "stockMinimo",
+                "unidadMedida", "tipoExistencia", "costoInicial", "categoria.id");
+    }
+
     /**
-     * Lista paginada con búsqueda por nombre, filtro por categoría y
+     * Lista paginada con búsqueda por nombre o código, filtro por categoría y
      * opción de ver solo los productos en stock crítico.
      */
     @GetMapping
@@ -64,6 +78,7 @@ public class ProductoController {
         model.addAttribute("stockCritico", stockCritico);
         model.addAttribute("hayFiltros", texto != null || categoriaId != null || stockCritico);
         model.addAttribute("filtros", UrlUtil.filtrosActuales());
+        model.addAttribute("sinCosto", productoService.listarSinCosto().size());
         return "productos/lista";
     }
 
@@ -80,9 +95,7 @@ public class ProductoController {
     @GetMapping("/nuevo")
     public String mostrarFormularioNuevo(Model model) {
         model.addAttribute("producto", new Producto());
-        model.addAttribute("categorias", categoriaService.listarTodas());
-        model.addAttribute("titulo", "Nuevo Producto");
-        return "productos/formulario";
+        return formulario(model, null);
     }
 
     @PostMapping("/guardar")
@@ -95,23 +108,21 @@ public class ProductoController {
         }
 
         if (result.hasErrors()) {
-            model.addAttribute("categorias", categoriaService.listarTodas());
-            if (producto.getId() == null) {
-                model.addAttribute("titulo", "Nuevo Producto");
-            } else {
-                model.addAttribute("titulo", "Editar Producto");
-                model.addAttribute("stockActual", stockActualDe(producto.getId()));
-            }
-            return "productos/formulario";
+            return formulario(model, producto.getId());
         }
 
         try {
             productoService.guardar(producto);
             redirectAttributes.addFlashAttribute("mensaje", "Producto guardado exitosamente");
-        } catch (NegocioException e) {
+            return "redirect:/productos";
+        } catch (RecursoNoEncontradoException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/productos";
+        } catch (NegocioException e) {
+            // P. ej. código repetido: se vuelve al formulario con lo que ya se había escrito
+            model.addAttribute("error", e.getMessage());
+            return formulario(model, producto.getId());
         }
-        return "redirect:/productos";
     }
 
     @GetMapping("/editar/{id}")
@@ -124,10 +135,27 @@ public class ProductoController {
             return "redirect:/productos";
         }
         model.addAttribute("producto", producto);
-        model.addAttribute("stockActual", producto.getStock());
-        model.addAttribute("categorias", categoriaService.listarTodas());
-        model.addAttribute("titulo", "Editar Producto");
-        return "productos/formulario";
+        return formulario(model, id);
+    }
+
+    /** Productos con stock pero sin costo, para ingresarlo y empezar a valorizar su kardex. */
+    @GetMapping("/costos")
+    public String costos(Model model) {
+        model.addAttribute("productos", productoService.listarSinCosto());
+        return "productos/costos";
+    }
+
+    @PostMapping("/costos")
+    public String guardarCostos(@RequestParam Map<String, String> parametros, RedirectAttributes redirectAttributes) {
+        try {
+            Map<Long, BigDecimal> costos = CamposPorId.leer(parametros, "costo_", BigDecimal::new, "un costo válido");
+            costos.values().removeIf(Objects::isNull);
+            productoService.asignarCostosIniciales(costos);
+            redirectAttributes.addFlashAttribute("mensaje", "Costos guardados: " + costos.size());
+        } catch (NegocioException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/productos/costos";
     }
 
     /** Historial de auditoría: quién y cuándo creó o modificó el producto. */
@@ -152,6 +180,18 @@ public class ProductoController {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/productos";
+    }
+
+    /** @param id producto que se edita, o null si es nuevo */
+    private String formulario(Model model, Long id) {
+        model.addAttribute("categorias", categoriaService.listarTodas());
+        model.addAttribute("unidades", UnidadMedida.values());
+        model.addAttribute("existencias", TipoExistencia.values());
+        model.addAttribute("titulo", id == null ? "Nuevo Producto" : "Editar Producto");
+        if (id != null) {
+            model.addAttribute("stockActual", stockActualDe(id));
+        }
+        return "productos/formulario";
     }
 
     private Integer stockActualDe(Long id) {

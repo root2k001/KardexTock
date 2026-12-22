@@ -20,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -53,7 +54,7 @@ class ProductoControllerTest {
     ReporteExcelService reporteExcelService;
 
     private static Producto producto(long id, String nombre) {
-        Producto p = new Producto(nombre, null, 2.5, 10, new Categoria("Abarrotes", null));
+        Producto p = new Producto(nombre, null, new BigDecimal("2.5"), 10, new Categoria("Abarrotes", null));
         p.setId(id);
         return p;
     }
@@ -125,13 +126,15 @@ class ProductoControllerTest {
     }
 
     @Test
-    void guardarRechazadoPorNegocioRedirigeConError() throws Exception {
+    void guardarRechazadoPorNegocioVuelveAlFormularioConLoEscrito() throws Exception {
         when(productoService.guardar(any())).thenThrow(new NegocioException("La categoría solicitada no existe"));
 
         mvc.perform(post("/productos/guardar").with(csrf()).param("nombre", "Pan").param("precio", "1")
                         .param("stockMinimo", "2").param("categoria.id", "999"))
-                .andExpect(redirectedUrl("/productos"))
-                .andExpect(flash().attribute("error", "La categoría solicitada no existe"));
+                .andExpect(status().isOk())
+                .andExpect(view().name("productos/formulario"))
+                .andExpect(content().string(containsString("La categoría solicitada no existe")))
+                .andExpect(content().string(containsString("value=\"Pan\"")));
     }
 
     @Test

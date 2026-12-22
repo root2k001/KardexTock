@@ -3,7 +3,9 @@ package com.example.demo.controller;
 import com.example.demo.exception.NegocioException;
 import com.example.demo.model.Movimiento;
 import com.example.demo.model.Producto;
+import com.example.demo.model.TipoDocumento;
 import com.example.demo.model.TipoMovimiento;
+import com.example.demo.model.TipoOperacion;
 import com.example.demo.service.FiltroMovimientos;
 import com.example.demo.service.MovimientoService;
 import com.example.demo.service.ProductoService;
@@ -18,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -42,6 +45,13 @@ public class MovimientoController {
 
     @Autowired
     private ReporteExcelService reporteExcelService;
+
+    /** Solo los campos del formulario: la fecha, el usuario o los costos calculados no se aceptan del navegador. */
+    @InitBinder("movimiento")
+    public void camposPermitidos(WebDataBinder binder) {
+        binder.setAllowedFields("producto.id", "proveedor.id", "tipo", "operacion", "cantidad", "costoUnitario",
+                "docTipo", "docSerie", "docNumero", "docFecha", "observacion");
+    }
 
     /** Lista paginada con filtros por producto, tipo y rango de fechas. */
     @GetMapping
@@ -105,6 +115,8 @@ public class MovimientoController {
             movimiento.setProducto(producto);
         }
         movimiento.setTipo(tipo);
+        movimiento.setOperacion(tipo == TipoMovimiento.ENTRADA ? TipoOperacion.COMPRA
+                : tipo == TipoMovimiento.SALIDA ? TipoOperacion.VENTA : null);
         model.addAttribute("movimiento", movimiento);
         prepararFormulario(model);
         return "movimientos/formulario";
@@ -133,10 +145,25 @@ public class MovimientoController {
         return "movimientos/formulario";
     }
 
+    /** Anula un movimiento (solo ADMIN): registra otro inverso, no borra nada. */
+    @PostMapping("/anular/{id}")
+    public String anular(@PathVariable Long id, @RequestParam(required = false) String motivo,
+                         RedirectAttributes redirectAttributes) {
+        try {
+            movimientoService.anular(id, motivo);
+            redirectAttributes.addFlashAttribute("mensaje", "Movimiento #" + id + " anulado");
+        } catch (NegocioException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/movimientos";
+    }
+
     private void prepararFormulario(Model model) {
         model.addAttribute("productos", productoService.listarTodos());
         model.addAttribute("proveedores", proveedorService.listarTodos());
         model.addAttribute("tipos", TipoMovimiento.values());
+        model.addAttribute("operaciones", TipoOperacion.paraFormulario());
+        model.addAttribute("documentos", TipoDocumento.values());
         model.addAttribute("titulo", "Registrar Movimiento");
     }
 }

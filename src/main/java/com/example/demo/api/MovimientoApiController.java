@@ -1,5 +1,6 @@
 package com.example.demo.api;
 
+import com.example.demo.api.dto.AnulacionSolicitud;
 import com.example.demo.api.dto.MovimientoApi;
 import com.example.demo.api.dto.MovimientoSolicitud;
 import com.example.demo.api.dto.PaginaApi;
@@ -61,5 +62,14 @@ public class MovimientoApiController {
         URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
                 .buildAndExpand(registrado.getId()).toUri();
         return ResponseEntity.created(ubicacion).body(MovimientoApi.de(registrado));
+    }
+
+    @PostMapping("/{id}/anulacion")
+    @Operation(summary = "Anula un movimiento registrando otro inverso al mismo costo (solo ADMIN)")
+    public ResponseEntity<MovimientoApi> anular(@PathVariable Long id, @Valid @RequestBody AnulacionSolicitud solicitud) {
+        Movimiento anulacion = movimientoService.anular(id, solicitud.motivo());
+        URI ubicacion = ServletUriComponentsBuilder.fromCurrentContextPath().path("/api/movimientos/{id}")
+                .buildAndExpand(anulacion.getId()).toUri();
+        return ResponseEntity.created(ubicacion).body(MovimientoApi.de(anulacion));
     }
 }

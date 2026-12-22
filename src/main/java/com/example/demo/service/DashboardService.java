@@ -43,6 +43,8 @@ public class DashboardService {
                 proveedorRepository.count(),
                 productoRepository.sumarUnidades(),
                 productoRepository.calcularValorInventario(),
+                productoRepository.calcularValorAlCosto(),
+                productoRepository.contarSinCosto(),
                 movimientoRepository.sumarCantidadDesde(TipoMovimiento.ENTRADA, inicioDeHoy),
                 movimientoRepository.sumarCantidadDesde(TipoMovimiento.SALIDA, inicioDeHoy),
                 productoRepository.findEnStockCritico(),

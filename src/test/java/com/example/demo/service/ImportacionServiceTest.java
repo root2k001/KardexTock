@@ -9,6 +9,7 @@ import com.example.demo.model.Movimiento;
 import com.example.demo.model.Producto;
 import com.example.demo.model.Proveedor;
 import com.example.demo.model.TipoMovimiento;
+import com.example.demo.model.UnidadMedida;
 import com.example.demo.repository.CategoriaRepository;
 import com.example.demo.repository.MovimientoRepository;
 import com.example.demo.repository.ProductoRepository;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.math.BigDecimal;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -31,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -122,7 +125,7 @@ class ImportacionServiceTest {
         Producto arroz = producto("Arroz Costeño 5kg");
         assertEquals(10, arroz.getStock());
         assertEquals(3, arroz.getStockMinimo());
-        assertEquals(24.5, arroz.getPrecio());
+        assertEquals(0, new BigDecimal("24.5").compareTo(arroz.getPrecio()));
         assertEquals(abarrotes.getId(), arroz.getCategoria().getId());
         List<Movimiento> deArroz = movimientos.findByProducto(arroz);
         assertEquals(1, deArroz.size());
@@ -132,12 +135,12 @@ class ImportacionServiceTest {
         Producto lejia = producto("Lejía Clorox 1L");
         assertEquals(0, lejia.getStock());
         assertEquals(5, lejia.getStockMinimo()); // valor por defecto
-        assertEquals(6.9, lejia.getPrecio());
+        assertEquals(0, new BigDecimal("6.9").compareTo(lejia.getPrecio()));
     }
 
     @Test
     void rechazaLasFilasInvalidasConSuMotivoEImportaLasDemas() throws IOException {
-        productos.save(new Producto("Azúcar Rubia 1kg", null, 4.2, 0, abarrotes));
+        productos.save(new Producto("Azúcar Rubia 1kg", null, new BigDecimal("4.2"), 0, abarrotes));
         byte[] archivo = xlsx(ENCABEZADO_PRODUCTOS,
                 new Object[]{"Aceite Primor 1L", null, 9.9, 0, 5, "Abarrotes"},     // fila 2: válida
                 new Object[]{"", null, 3, 0, 5, "Abarrotes"},                       // fila 3
@@ -158,7 +161,7 @@ class ImportacionServiceTest {
         assertTrue(motivo(r, 6).contains("La categoría es obligatoria"), motivo(r, 6));
         assertTrue(motivo(r, 7).contains("El producto ya aparece en la fila 2"), motivo(r, 7));
         assertTrue(motivo(r, 8).contains("Ya existe un producto con este nombre"), motivo(r, 8));
-        assertEquals(List.of("", "", "3", "0", "5", "Abarrotes"), r.rechazadas().get(0).valores());
+        assertEquals(List.of("", "", "3", "0", "5", "Abarrotes", "", "", ""), r.rechazadas().get(0).valores());
         assertEquals(2, productos.count()); // Azúcar + Aceite
     }
 
@@ -199,7 +202,7 @@ class ImportacionServiceTest {
         assertEquals(1, r.importadas(), () -> r.rechazadas().toString());
         Producto cafe = producto("Café Altomayo");
         assertEquals("Molido; 250 g", cafe.getDescripcion());
-        assertEquals(12.5, cafe.getPrecio());
+        assertEquals(0, new BigDecimal("12.5").compareTo(cafe.getPrecio()));
         Categoria bebidas = categorias.findAll().stream().filter(c -> c.getNombre().equals("Bebidas")).findFirst().orElseThrow();
         assertEquals(bebidas.getId(), cafe.getCategoria().getId());
     }
@@ -213,7 +216,7 @@ class ImportacionServiceTest {
                 csv.getBytes(StandardCharsets.UTF_8));
 
         assertEquals(1, r.importadas(), () -> r.rechazadas().toString());
-        assertEquals(1.2, producto("Galleta \"Soda\" Field").getPrecio());
+        assertEquals(0, new BigDecimal("1.2").compareTo(producto("Galleta \"Soda\" Field").getPrecio()));
     }
 
     // ---------- proveedores ----------
@@ -270,11 +273,42 @@ class ImportacionServiceTest {
         assertTrue(e.getMessage().contains(esperado), e.getMessage());
     }
 
+    // ---------- columnas opcionales ----------
+
+    @Test
+    void importaCodigoUnidadYCostoSiElArchivoTraeEsasColumnas() throws IOException {
+        byte[] archivo = xlsx(TipoImportacion.PRODUCTOS.getTodas().toArray(),
+                new Object[]{"Arroz a granel", null, 5, 20, 3, "Abarrotes", "arr-01", "kilogramo", "3.5"},
+                new Object[]{"Leche Gloria", null, 4, 0, 5, "Abarrotes", null, null, null},
+                new Object[]{"Código repetido", null, 4, 0, 5, "Abarrotes", "ARR-01", null, null},
+                new Object[]{"Unidad rara", null, 4, 0, 5, "Abarrotes", null, "puñado", "gratis"});
+
+        ResultadoImportacion r = importacion.importar(TipoImportacion.PRODUCTOS, "productos.xlsx", archivo);
+
+        assertEquals(2, r.importadas(), () -> r.rechazadas().toString());
+        Producto arroz = producto("Arroz a granel");
+        assertEquals("ARR-01", arroz.getCodigo());
+        assertEquals(UnidadMedida.KILOGRAMO, arroz.getUnidadMedida());
+        assertEquals(0, new BigDecimal("70").compareTo(arroz.getValorStock()));
+        assertNotNull(producto("Leche Gloria").getCodigo());
+        assertTrue(motivo(r, 4).contains("El código ya aparece en la fila 2"), motivo(r, 4));
+        assertTrue(motivo(r, 5).contains("\"puñado\" no es una unidad conocida"), motivo(r, 5));
+        assertTrue(motivo(r, 5).contains("Costo unitario: \"gratis\" no es un número"), motivo(r, 5));
+    }
+
+    @Test
+    void unaColumnaOpcionalFueraDeLugarSeAvisaEnVezDeIgnorarse() throws IOException {
+        byte[] archivo = xlsx(new Object[]{"Nombre", "Descripción", "Precio", "Stock inicial", "Stock mínimo", "Categoría", "Costo unitario"},
+                new Object[]{"Arroz", null, 5, 20, 3, "Abarrotes", 3.5});
+        assertMensaje("La columna \"Costo unitario\" no está en su lugar",
+                () -> importacion.importar(TipoImportacion.PRODUCTOS, "productos.xlsx", archivo));
+    }
+
     // ---------- plantilla y reporte de rechazadas ----------
 
     @Test
     void laPlantillaTraeLasColumnasDeCadaTipo() throws IOException {
-        assertEquals(List.of(ENCABEZADO_PRODUCTOS).stream().map(Object::toString).toList(),
+        assertEquals(TipoImportacion.PRODUCTOS.getTodas(),
                 leerXlsx(importacion.plantilla(TipoImportacion.PRODUCTOS)).get(0));
         assertEquals(List.of(ENCABEZADO_PROVEEDORES).stream().map(Object::toString).toList(),
                 leerXlsx(importacion.plantilla(TipoImportacion.PROVEEDORES)).get(0));
@@ -288,10 +322,10 @@ class ImportacionServiceTest {
 
         List<List<String>> reporte = leerXlsx(importacion.reporteRechazadas(primera));
         assertEquals(List.of("Nombre", "Descripción", "Precio", "Stock inicial", "Stock mínimo", "Categoría",
-                "Fila original", "Motivo"), reporte.get(0));
+                "Código", "Unidad", "Costo unitario", "Fila original", "Motivo"), reporte.get(0));
         assertEquals("Vinagre Venturo", reporte.get(1).get(0));
-        assertEquals("2", reporte.get(1).get(6));
-        assertTrue(reporte.get(1).get(7).contains("Precio"), reporte.get(1).get(7));
+        assertEquals("2", reporte.get(1).get(9));
+        assertTrue(reporte.get(1).get(10).contains("Precio"), reporte.get(1).get(10));
 
         // El usuario corrige el precio en el mismo archivo y lo vuelve a subir (las columnas extra se ignoran)
         Object[] corregida = reporte.get(1).toArray();
@@ -300,6 +334,6 @@ class ImportacionServiceTest {
                 xlsx(reporte.get(0).toArray(), corregida));
 
         assertEquals(1, segunda.importadas(), () -> segunda.rechazadas().toString());
-        assertEquals(3.8, producto("Vinagre Venturo").getPrecio());
+        assertEquals(0, new BigDecimal("3.8").compareTo(producto("Vinagre Venturo").getPrecio()));
     }
 }

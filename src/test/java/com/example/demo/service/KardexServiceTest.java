@@ -15,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -42,7 +43,7 @@ class KardexServiceTest {
     KardexService kardexService;
 
     private Producto producto(int stockActual) {
-        Producto p = new Producto("Arroz", null, 4.5, stockActual, new Categoria("Abarrotes", null));
+        Producto p = new Producto("Arroz", null, new BigDecimal("4.5"), stockActual, new Categoria("Abarrotes", null));
         p.setId(PRODUCTO_ID);
         return p;
     }
