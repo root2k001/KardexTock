@@ -29,5 +29,10 @@ services:
         sync: false
       - key: EMPRESA_DIRECCION
         sync: false
+      # Servidor MCP (opcional): "true" y un secreto aleatorio de 32 caracteres o más
+      - key: MCP_HABILITADO
+        sync: false
+      - key: MCP_CLIENTE_SECRETO
+        sync: false
       - key: ALERTAS_CORREO
         value: "false"

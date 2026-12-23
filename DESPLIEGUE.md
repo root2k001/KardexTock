@@ -153,6 +153,14 @@ MySQL Workbench; escribe el comando en una sola línea y pon entre comillas las 
 Los productos que ya tenían stock quedan sin costo, porque no se puede deducir del precio de venta. Entra como ADMIN
 a **Productos > Ingresar costos** para empezar a valorizar su kardex.
 
+## 8. (Opcional) Conectar una IA con el servidor MCP
+
+1. En Render, **Environment**, agrega `MCP_HABILITADO` = `true` y `MCP_CLIENTE_SECRETO` con un valor aleatorio de 32 caracteres o más (Render lo crea con **Generate**). Guarda y espera el despliegue.
+2. Conecta Claude como explica el [README](README.md#servidor-mcp), con la URL `https://kardextock.onrender.com/mcp`.
+3. Si la app estaba dormida, la primera consulta puede fallar: abre la página, espera a que cargue y repite la pregunta.
+
+Para cortar el acceso de todas las IA, cambia `MCP_HABILITADO` a `false`.
+
 ## Si algo falla
 
 | Mensaje en Logs de Render | Causa probable |
@@ -161,4 +169,5 @@ a **Productos > Ingresar costos** para empezar a valorizar su kardex.
 | `Unknown database 'inventario_db'` | Falta el `CREATE DATABASE inventario_db;` del paso 2.4. |
 | `Communications link failure` | Host mal escrito o falta permitir `0.0.0.0/0` en la red de TiDB. |
 | `Schema-validation: missing table` | Las migraciones no corrieron; revisa que `SPRING_PROFILES_ACTIVE=prod` y que la base estaba vacía. |
+| `hay que definir MCP_CLIENTE_SECRETO` | Se habilitó el servidor MCP sin secreto o con uno de menos de 32 caracteres. |
 | La página tarda ~1 minuto | Normal: la app estaba dormida. |
